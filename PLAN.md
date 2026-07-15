@@ -97,6 +97,15 @@ Tüm kod `I:\VS_CODE\CLAUDE\Galaxy_Attack` klasörünüze kaydedilecek; her aşa
 - Gameover ekranındaki "TEKRAR OYNA" artık moda duyarlı: sonsuz modda checkpoint'ten devam eder, Survival/Arena'da o modda Seviye 1'den taze başlar.
 - PvP kasıtlı olarak eklenmedi (statik GitHub Pages + ücretsiz kapsamıyla çelişir); onun yerine bu iki tek oyunculu mod tercih edildi.
 
+### v3 — Silah Çeşitliliği, Loot Drop, Boss Fazları, Zorluk Eğrisi (kullanıcının SHMUP mekaniği özeti + PLAN_v3.md ile eklendi)
+- **Loot drop sistemi:** düşman/boss/mini-boss öldüğünde tipine göre bir olasılıkla (boss/mini-boss'ta garanti) silah pickup'ı düşer; oyuncu toplayınca 12 saniyeliğine aktif olur.
+- **Geçici silah modları:** LAZER (sürekli ışın), PLAZMA TOPU (yavaş+delici+splash), HOMING MISSILE (en yakın hedefi takip eder), GENİŞ YELPAZE (5 mermi geniş açı) — kademeye bağlı kalıcı özel saldırılara (v2) ek bir katman, herkes kullanabilir.
+- **Yeni düşman tipleri:** `sweeper` (açısı sallanan lazer süpürme ışını), `spiralmine` (dönerek spiral mermi yağdırır), `seeker` (homing mermi ateşler) — seviyeye göre kademeli açılır (6+/9+/12+).
+- **Mini-boss:** her level'ın 3. dalgasında (Seviye 3'ten itibaren) çıkar, ölünce garanti pickup düşürür.
+- **Boss faz sistemi:** can yüzdesine göre 4 faz + Öfke Modu; her fazda mermi hızı/deseni değişir, faz geçişinde ekran sarsıntısı + uyarı metni.
+- **Zorluk eğrisi:** ilk 15 seviye için elle tasarlanmış içerik takvimi (her seviyede sadece bir yenilik: Seviye 2 zikzak, Seviye 6 lazer süpürücü, Seviye 9 spiral mayın, Seviye 12 takipçi füze, vb.), seviye atlarken "YENİ: X" bildirimi; Seviye 16'dan sonra periyodik "remix" dalgaları.
+- Bu turda kasıtlı olarak eklenmedi: Shield/Bomb/Freeze/Drone gibi utility pickup'lar (sonraki revizyona bırakıldı), dual currency/Energy/Battle Pass/PvP/Clan (ücretsiz kapsamla çelişir, hiç eklenmeyecek).
+
 ## 6. Riskler / Notlar
 
 - **localStorage:** Safari, siteyi 7 gün hiç açmazsanız verileri silebilir. Ana Ekrana eklenmiş uygulamalarda bu sorun pratikte yaşanmaz; yine de skor kaybına karşı basit bir "skoru dışa aktar" seçeneği eklenebilir.

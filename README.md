@@ -4,12 +4,16 @@ Galaxy Attack: Alien Shooter'dan esinlenen, **%100 ücretsiz** retro uzay shoote
 Reklam yok, satın alma yok, her şey oynanarak kazanılır.
 
 - Sonsuz seviye sistemi: her seviye 5 dalga + boss; gemi ve silahlar seviye atladıkça gerçekten güçleniyor (6 kademe: çift atıştan 5 yönlü delici yelpazeye), T3-T6 gemiler ve Seviye 5-8 boss'lar gerçek çizim sprite'larıyla görselleşiyor
-- Her gemi kademesinin kendine özgü özel saldırısı var: füze yelpazesi, odaklı lazer ışını, spiral mermi ve şarj patlaması
-- Yoğun V-formasyonu düşman dalgaları
+- Her gemi kademesinin kendine özgü kalıcı özel saldırısı var: füze yelpazesi, odaklı lazer ışını, spiral mermi ve şarj patlaması
+- **Loot drop sistemi:** düşman/boss/mini-boss öldüğünde silah pickup'ları düşer — Lazer Işını, Plazma Topu, Homing Missile, Geniş Yelpaze; toplayınca 12 saniyeliğine ana ateşin gerçekten değişir
+- **Düşman çeşitliliği:** temel uzaylı/zikzak/ateş eden/zırhlı tank'a ek olarak lazer süpürücü, spiral mayın ve takipçi füze düşmanları — seviyeye göre kademeli açılır
+- Her level'ın 3. dalgasında bir **mini-boss** çıkar; asıl boss'lar can yüzdesine göre fazlara ayrılır (%100/75/50/25/Öfke Modu), her fazda yeni saldırı deseni devreye girer
+- Yoğun V-formasyonu düşman dalgaları + 16. seviyeden sonra periyodik "remix" dalgaları
+- İlk 15 seviye elle tasarlanmış bir zorluk eğrisi izler — her seviye atlayışında sadece bir yenilik tanıtılır ve ekranda ne değiştiği gösterilir
 - **HANGAR:** oynayarak kazanılan "Çekirdek Parçası" ile kalıcı Güç/Mermi Hızı/Cephanelik yükseltmeleri satın al, Savaş Gücünü artır — bu, seviye içi geçici güçlenmeye ek kalıcı bir katman
 - **Survival** (süreye karşı hayatta kal) ve **Arena** (sadece boss'larla art arda savaş) modları, sonsuz mod dışında iki ekstra tek oyunculu seçenek
 - Öldüğünde baştan başlamak zorunda değilsin — ulaştığın en yüksek seviyeden (checkpoint) devam edebilirsin, istersen yine de baştan başlama seçeneği de var
-- 4 düşman tipi, dalış saldırıları, combo çarpanı (x5'e kadar)
+- Combo çarpanı (x5'e kadar)
 - 1:1 parmak takibi (yüksek hassasiyet), otomatik ateş
 - Retro piksel art + WebAudio arcade sesleri
 - Skorlar, seviye ve Hangar yükseltmeleri cihazda saklanır, istersen GitHub Gist ile senkronlanır
