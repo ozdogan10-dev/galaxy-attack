@@ -86,6 +86,17 @@ Her iki yol da Apple'ın güvenlik modeline tamamen uygundur — Safari'de çal�
 
 Tüm kod `I:\VS_CODE\CLAUDE\Galaxy_Attack` klasörünüze kaydedilecek; her aşamada oynanabilir bir sürüm elinizde olacak.
 
+### v2 — Kapsamlı Zenginleştirme (kullanıcının ekran görüntüleri + PLAN_v2.md ile eklendi)
+- **Gerçek çizim sprite'ları:** T3-T6 gemiler ve Seviye 5-8 boss'lar artık kullanıcının kendi ürettiği (Gemini AI, telif sorunsuz) görsellerden; T1-T2 gemiler ve Seviye 1-4 boss'lar hâlâ prosedürel piksel art.
+- **Gemi özel saldırıları:** T3=füze yelpazesi, T4=odaklı lazer ışını, T5=spiral mermi deseni, T6=şarj topu patlaması — periyodik olarak devreye giren, temel silaha ek katman.
+- **V-formasyon dalgalar:** çift numaralı dalgalarda düşmanlar V şeklinde diziliyor, tek numaralılarda düz ızgara.
+- **Hangar (kalıcı yükseltme ekonomisi):** her koşu sonunda skorun %8'i "Çekirdek Parçası"na dönüşüyor; ana menüden Hangar'a girip Güç/Mermi Hızı/Cephanelik'i kalıcı olarak yükseltebilirsin (10/10/5 kademe). "Savaş Gücü" tek sayıda özetleniyor.
+- **Survival modu:** 3 dakika süreyle hayatta kalmaya çalışırsın, zorluk zamanla artar, süre dolunca "hayatta kaldın" ekranı.
+- **Arena modu:** sadece boss'larla art arda savaşılır (boss rush), normal dalgalar atlanır.
+- Survival ve Arena'nın kendi ayrı rekorları var (`survivalHigh`, `arenaHigh`), sonsuz moddan bağımsız.
+- Gameover ekranındaki "TEKRAR OYNA" artık moda duyarlı: sonsuz modda checkpoint'ten devam eder, Survival/Arena'da o modda Seviye 1'den taze başlar.
+- PvP kasıtlı olarak eklenmedi (statik GitHub Pages + ücretsiz kapsamıyla çelişir); onun yerine bu iki tek oyunculu mod tercih edildi.
+
 ## 6. Riskler / Notlar
 
 - **localStorage:** Safari, siteyi 7 gün hiç açmazsanız verileri silebilir. Ana Ekrana eklenmiş uygulamalarda bu sorun pratikte yaşanmaz; yine de skor kaybına karşı basit bir "skoru dışa aktar" seçeneği eklenebilir.

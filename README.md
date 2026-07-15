@@ -3,12 +3,16 @@
 Galaxy Attack: Alien Shooter'dan esinlenen, **%100 ücretsiz** retro uzay shooter'ı.
 Reklam yok, satın alma yok, her şey oynanarak kazanılır.
 
-- Sonsuz seviye sistemi: her seviye 5 dalga + boss; gemi ve silahlar seviye atladıkça gerçekten güçleniyor (6 kademe: çift atıştan 5 yönlü delici yelpazeye)
+- Sonsuz seviye sistemi: her seviye 5 dalga + boss; gemi ve silahlar seviye atladıkça gerçekten güçleniyor (6 kademe: çift atıştan 5 yönlü delici yelpazeye), T3-T6 gemiler ve Seviye 5-8 boss'lar gerçek çizim sprite'larıyla görselleşiyor
+- Her gemi kademesinin kendine özgü özel saldırısı var: füze yelpazesi, odaklı lazer ışını, spiral mermi ve şarj patlaması
+- Yoğun V-formasyonu düşman dalgaları
+- **HANGAR:** oynayarak kazanılan "Çekirdek Parçası" ile kalıcı Güç/Mermi Hızı/Cephanelik yükseltmeleri satın al, Savaş Gücünü artır — bu, seviye içi geçici güçlenmeye ek kalıcı bir katman
+- **Survival** (süreye karşı hayatta kal) ve **Arena** (sadece boss'larla art arda savaş) modları, sonsuz mod dışında iki ekstra tek oyunculu seçenek
 - Öldüğünde baştan başlamak zorunda değilsin — ulaştığın en yüksek seviyeden (checkpoint) devam edebilirsin, istersen yine de baştan başlama seçeneği de var
 - 4 düşman tipi, dalış saldırıları, combo çarpanı (x5'e kadar)
 - 1:1 parmak takibi (yüksek hassasiyet), otomatik ateş
 - Retro piksel art + WebAudio arcade sesleri
-- Skorlar ve en yüksek seviye cihazda saklanır, istersen GitHub Gist ile senkronlanır
+- Skorlar, seviye ve Hangar yükseltmeleri cihazda saklanır, istersen GitHub Gist ile senkronlanır
 - Çevrimdışı çalışır (service worker)
 
 ## Dosyalar
