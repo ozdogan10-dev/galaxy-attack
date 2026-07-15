@@ -50,27 +50,29 @@ Her iki yol da Apple'ın güvenlik modeline tamamen uygundur — Safari'de çal�
 - Ateş otomatiktir.
 - Sağ üstte duraklat (⏸) düğmesi.
 
-### Sonsuz Mod — Zorluk Eğrisi
-- Dalga numarası arttıkça: düşman sayısı ↑, düşman hızı ↑, düşman mermileri ↑.
-- Düşman tipleri kademeli açılır:
-  - **Dalga 1+:** Temel uzaylı (düz iner)
-  - **Dalga 3+:** Zikzak uzaylı
-  - **Dalga 5+:** Ateş eden uzaylı
-  - **Dalga 8+:** Zırhlı tank uzaylı (çok vuruş ister)
-  - **Her 10. dalga:** Mini-boss (can barlı, saldırı desenleri olan)
+### Sonsuz Seviye Sistemi — v1.1 (kullanıcı geri bildirimiyle eklendi)
+- Her **seviye 5 dalgadan** oluşur; 5. dalga her zaman o seviyenin **boss'udur**.
+- Düşman tipleri kademeli açılır (dalga sayacı seviyeler arasında kümülatif sayılır):
+  - **1+:** Temel uzaylı (düz iner)
+  - **3+:** Zikzak uzaylı
+  - **7+:** Ateş eden uzaylı / ateş eden temel uzaylı
+  - **8+:** Zırhlı tank uzaylı (çok vuruş ister)
+- **Gemi de düşmanla birlikte güçlenir** — 6 kademeli gemi/silah sistemi:
+  - Her seviye atlayışında gemi görsel olarak değişir (renk + boyut büyür) ve silahı güçlenir: T1 çift atış → T2 üçlü → T3 üçlü+delici mermi → T4 dörtlü yelpaze+hasar artışı → T5 dörtlü+çifte delici → T6 beşli MAX yelpaze. Seviye 6'dan sonra sadece ateş hızı yavaşça artmaya devam eder (görsel/güç tavanı T6'da sabitlenir).
+- **Checkpoint / devam sistemi:** Ulaşılan en yüksek seviye cihazda (ve istenirse GitHub Gist'te) saklanır. Öldüğünde ana menüde iki seçenek çıkar: "Seviye N'den devam et" (o seviyenin başından, o seviyeye uygun gemiyle) veya "Baştan başla (Seviye 1)". Skor her koşuda sıfırdan başlar.
 
 ### Skor Sistemi
-- Her düşman tipi farklı puan verir; boss'lar büyük bonus.
+- Her düşman tipi farklı puan verir; boss'lar seviyeyle orantılı büyük bonus verir.
 - Üst üste ölmeden düşman avlama → **combo çarpanı** (x2, x3...).
-- Oyun sonu ekranı: skor, ulaşılan dalga, en yüksek skor karşılaştırması.
+- Oyun sonu ekranı: skor, ulaşılan seviye/dalga, en yüksek skor karşılaştırması.
 
 ### Görsel Stil (Piksel Art / Retro)
 - Koyu uzay arka planı + kayan piksel yıldız katmanları (parallax).
 - 8-bit havasında parlak renkli gemiler, patlama animasyonları, parçacık efektleri.
 - Retro arcade fontu, hafif ekran sarsıntısı (screen shake) ile "arcade hissi".
 
-### Bilerek Kapsam Dışı (ilk sürüm)
-- Kampanya/seviye sistemi, PvP, gemi yükseltme mağazası, power-up'lar → istenirse sonraki sürümlerde eklenir. Mimari buna hazır kurulacak.
+### Bilerek Kapsam Dışı (hâlâ)
+- Gerçek zamanlı PvP, item/loot sandığı sistemi, kozmetik mağaza → istenirse sonraki sürümlerde eklenir.
 
 ## 5. Geliştirme Aşamaları
 

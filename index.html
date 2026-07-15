@@ -182,9 +182,30 @@ function makeSprite(rows,scale){
   }
   return c;
 }
+/* ---------- GEMİ KADEMELERİ (seviye ilerledikçe güçlenme) ---------- */
+const TIER_CFG=[
+  null,
+  {body:'B',accent:'C',wing:null,scale:1.00}, // T1: başlangıç gemisi
+  {body:'B',accent:'E',wing:'G',scale:1.05},  // T2: yeşil kanatlar
+  {body:'T',accent:'Y',wing:'G',scale:1.12},  // T3: altın vurgu
+  {body:'P',accent:'Y',wing:'M',scale:1.20},  // T4: mor/pembe kanat
+  {body:'D',accent:'R',wing:'P',scale:1.30},  // T5: kırmızı elit
+  {body:'Y',accent:'W',wing:'O',scale:1.42}   // T6: altın MAX gemi
+];
+function buildShipRows(tier){
+  const cfg=TIER_CFG[tier];
+  const rows=ROWS.player.map(r=>r.split('').map(ch=>ch==='B'?cfg.body:ch==='C'?cfg.accent:ch));
+  if(!cfg.wing)return rows.map(r=>r.join(''));
+  const wingRows=new Set([4,5,6,7]);
+  return rows.map((r,y)=>{
+    const edge=wingRows.has(y)?cfg.wing:'.';
+    return edge+r.join('')+edge;
+  });
+}
+function shipTier(lvl){return Math.max(1,Math.min(lvl||1,6));}
 function buildSprites(){
   for(const k in ROWS)SPR[k]=makeSprite(ROWS[k],k==='boss'?2:1);
-  SPR.heartSm=makeSprite(ROWS.heart,0.8>1?1:1);
+  for(let t=1;t<=6;t++)SPR['ship'+t]=makeSprite(buildShipRows(t),TIER_CFG[t].scale);
 }
 
 /* ---------- EKRAN ---------- */
@@ -219,11 +240,13 @@ function drawStars(){
 
 /* ---------- DURUM ---------- */
 const state={
-  mode:'menu',score:0,wave:0,lives:3,mult:1,comboKills:0,
+  mode:'menu',score:0,level:1,waveInLevel:0,lives:3,mult:1,comboKills:0,
   high:+(localStorage.getItem('pgd_high')||0),
-  bestWave:+(localStorage.getItem('pgd_wave')||0),
+  highestLevel:+(localStorage.getItem('pgd_level')||1),
   newRecord:false
 };
+function ew(){return (state.level-1)*5+state.waveInLevel;} // efektif dalga sayacı (zorluk/açılış eğrisi için)
+function persistLevel(){localStorage.setItem('pgd_level',state.highestLevel);}
 const player={x:0,y:0,tx:0,ty:0,cool:0,inv:0,alive:true,r:13};
 let bullets=[],ebullets=[],enemies=[],parts=[],popups=[];
 let boss=null,gtime=0,waveBreak=0,waveBanner=0,diveT=3,shake=0,overT=0,menuT=0;
@@ -234,13 +257,20 @@ const SENS=1.15; // parmak hassasiyeti
 function inRect(x,y,r){return x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h;}
 function pauseRect(){return{x:W-58,y:SAFE_T+8,w:48,h:40};}
 function sndRect(){return{x:14,y:H-SAFE_B-56,w:150,h:42};}
+function continueRect(){return{x:W*0.1,y:H*0.5,w:W*0.8,h:H*0.075};}
+function restartRect(){return{x:W*0.15,y:H*0.5+H*0.075+H*0.02,w:W*0.7,h:H*0.055};}
 
 canvas.addEventListener('pointerdown',e=>{
   e.preventDefault();unlockAudio();
   const x=e.clientX,y=e.clientY;
   if(state.mode==='menu'){
     if(inRect(x,y,sndRect())){sndOn=!sndOn;localStorage.setItem('pgd_snd',sndOn?'1':'0');if(sndOn)SFX.pow();return;}
-    startGame();return;
+    if(state.highestLevel>1){
+      if(inRect(x,y,continueRect())){startGame(state.highestLevel);return;}
+      if(inRect(x,y,restartRect())){startGame(1);return;}
+      return;
+    }
+    startGame(1);return;
   }
   if(state.mode==='playing'){
     if(inRect(x,y,pauseRect())){setMode('paused');return;}
@@ -253,7 +283,7 @@ canvas.addEventListener('pointerdown',e=>{
     return;
   }
   if(state.mode==='gameover'&&overT>0.7){
-    if(y>H*0.68){setMode('menu');}else{startGame();}
+    if(y>H*0.68){setMode('menu');}else{startGame(state.level);}
   }
 },{passive:false});
 
@@ -280,20 +310,27 @@ function setMode(m){
 }
 
 /* ---------- OYUN AKIŞI ---------- */
-function startGame(){
-  state.score=0;state.wave=0;state.lives=3;state.mult=1;state.comboKills=0;state.newRecord=false;
+function startGame(fromLevel){
+  state.score=0;state.level=fromLevel||1;state.waveInLevel=0;state.lives=3;state.mult=1;state.comboKills=0;state.newRecord=false;
   bullets=[];ebullets=[];enemies=[];parts=[];popups=[];boss=null;
   gtime=0;waveBreak=0;diveT=3;shake=0;
   player.x=player.tx=W/2;player.y=player.ty=H-SAFE_B-110;
   player.inv=1.2;player.alive=true;
+  if(state.level>state.highestLevel){state.highestLevel=state.level;persistLevel();}
   setMode('playing');SFX.wave();
   startWave();
 }
-function diffS(){return Math.min(2.6,1+state.wave*0.035);}
+function diffS(){return Math.min(2.6,1+ew()*0.035);}
 function startWave(){
-  state.wave++;waveBanner=1.4;SFX.wave();
-  if(state.wave%10===0){spawnBoss();return;}
-  const w=state.wave;
+  state.waveInLevel++;
+  if(state.waveInLevel>5){state.waveInLevel=1;state.level++;}
+  if(state.level>state.highestLevel){
+    state.highestLevel=state.level;persistLevel();
+    if(state.level>1){popup(player.x,player.y-80,'SEVİYE '+state.level+' AÇILDI!','#59ff7a');SFX.pow();}
+  }
+  waveBanner=1.4;SFX.wave();
+  if(state.waveInLevel===5){spawnBoss();return;}
+  const w=ew();
   const n=Math.min(6+Math.floor(w*1.5),24);
   const cols=Math.min(6,Math.max(3,3+Math.floor(w/4)));
   const rows=Math.ceil(n/cols);
@@ -321,22 +358,37 @@ function spawnEnemy(type,sx,sy,idx){
   const d=EDATA[type],s=diffS();
   enemies.push({
     type,sx,sy,x:sx+(Math.random()*60-30),y:-60-idx*26,
-    hp:Math.ceil(d.hp*(1+state.wave*0.06)),score:d.score,r:d.r,
+    hp:Math.ceil(d.hp*(1+ew()*0.06)),score:d.score,r:d.r,
     st:type==='tank'?'desc':'enter',ph:Math.random()*6.28,
     fireT:1.5+Math.random()*2.5,vx:0,vy:0
   });
 }
 function spawnBoss(){
-  const s=diffS();
-  boss={x:W/2,y:-130,ty:SAFE_T+158,hp:Math.round(90*(1+state.wave*0.11)),t:0,fireT:2,phase:0,r:52};
+  boss={x:W/2,y:-130,ty:SAFE_T+158,hp:Math.round(90*(1+(state.level-1)*0.28)),t:0,fireT:2,phase:0,r:52};
   boss.max=boss.hp;
 }
 
+/* ---------- SİLAH KADEMELERİ (seviye ilerledikçe güçlenme) ---------- */
+const WPN=[null,
+  {cooldown:0.15,angles:[-3,3],pierce:0,dmg:1},             // T1: çift atış
+  {cooldown:0.13,angles:[-9,0,9],pierce:0,dmg:1},           // T2: üçlü atış
+  {cooldown:0.11,angles:[-9,0,9],pierce:1,dmg:1},           // T3: üçlü + delici
+  {cooldown:0.10,angles:[-15,-5,5,15],pierce:1,dmg:2},      // T4: dörtlü yelpaze + hasar
+  {cooldown:0.085,angles:[-15,-5,5,15],pierce:2,dmg:2},     // T5: dörtlü + çifte delici
+  {cooldown:0.07,angles:[-20,-10,0,10,20],pierce:2,dmg:2}   // T6: beşli MAX yelpaze
+];
+function wpnFor(level){
+  const idx=Math.max(1,Math.min(level,6)),w=WPN[idx];
+  if(level<=6)return w;
+  return {cooldown:Math.max(0.05,w.cooldown-(level-6)*0.003),angles:w.angles,pierce:w.pierce,dmg:w.dmg};
+}
 /* ---------- MERMİLER & EFEKTLER ---------- */
 function pshoot(){
-  const y=player.y-PIX*6;
-  bullets.push({x:player.x-PIX*2.2,y,vy:-760});
-  bullets.push({x:player.x+PIX*2.2,y,vy:-760});
+  const w=wpnFor(state.level),y=player.y-PIX*6;
+  for(const ang of w.angles){
+    const rad=ang*Math.PI/180;
+    bullets.push({x:player.x+Math.sin(rad)*6,y,vx:Math.sin(rad)*760,vy:-Math.cos(rad)*760,pierce:w.pierce,dmg:w.dmg});
+  }
   SFX.shoot();
 }
 function eshoot(x,y,tx,ty,sp){
@@ -364,9 +416,7 @@ function addKill(e){
 }
 function saveRecords(){
   if(state.score>state.high){state.high=state.score;state.newRecord=true;}
-  if(state.wave>state.bestWave)state.bestWave=state.wave;
   localStorage.setItem('pgd_high',state.high);
-  localStorage.setItem('pgd_wave',state.bestWave);
 }
 
 /* ---------- GÜNCELLEME ---------- */
@@ -396,32 +446,38 @@ function updateGame(dt){
   // otomatik ateş
   if(player.alive){
     player.cool-=dt;
-    if(player.cool<=0){player.cool=0.15;pshoot();}
+    if(player.cool<=0){player.cool=wpnFor(state.level).cooldown;pshoot();}
   }
   // oyuncu mermileri
   for(let i=bullets.length-1;i>=0;i--){
-    const b=bullets[i];b.y+=b.vy*dt;
-    if(b.y<-30){bullets.splice(i,1);continue;}
-    let hit=false;
+    const b=bullets[i];b.x+=(b.vx||0)*dt;b.y+=b.vy*dt;
+    if(b.y<-30||b.x<-40||b.x>W+40){bullets.splice(i,1);continue;}
+    let removed=false;
     if(boss&&Math.abs(b.x-boss.x)<boss.r&&Math.abs(b.y-boss.y)<boss.r*0.8){
-      boss.hp--;hit=true;
+      boss.hp-=b.dmg;
       if((boss.hp&3)===0)explosion(b.x,b.y,'#9b5cff',3,false);
       if(boss.hp<=0)killBoss();
+      removed=true; // mermiler boss'un içinden geçmez
     }else{
       for(let j=enemies.length-1;j>=0;j--){
-        const e=enemies[j],rr=e.r+4;
+        const e=enemies[j];
+        if(b.seen&&b.seen.includes(e))continue;
+        const rr=e.r+4;
         if(Math.abs(b.x-e.x)<rr&&Math.abs(b.y-e.y)<rr){
-          e.hp--;hit=true;
+          e.hp-=b.dmg;
           if(e.hp<=0){
             enemies.splice(j,1);addKill(e);
             explosion(e.x,e.y,e.type==='tank'?'#ff3355':e.type==='zig'?'#59ff7a':e.type==='shoot'?'#ff7a2f':'#ff4fd8',16,false);
             SFX.boom();
+          }else{
+            (b.seen||(b.seen=[])).push(e);
           }
+          if(b.pierce>0)b.pierce--;else removed=true;
           break;
         }
       }
     }
-    if(hit)bullets.splice(i,1);
+    if(removed)bullets.splice(i,1);
   }
   // düşmanlar
   const s=diffS();
@@ -449,11 +505,11 @@ function updateGame(dt){
       if(e.y>H+60){e.st='enter';e.y=-60;e.vx=0;e.vy=0;}
     }
     // ateş
-    if((e.type==='shoot'||(e.type==='grunt'&&state.wave>=7))&&e.st==='idle'&&e.y>0){
+    if((e.type==='shoot'||(e.type==='grunt'&&ew()>=7))&&e.st==='idle'&&e.y>0){
       e.fireT-=dt;
       if(e.fireT<=0){
         e.fireT=(e.type==='shoot'?1.8:4.5)+Math.random()*2/s;
-        eshoot(e.x,e.y+14,player.x,player.y,Math.min(330,150+state.wave*6));
+        eshoot(e.x,e.y+14,player.x,player.y,Math.min(330,150+ew()*6));
       }
     }
     // oyuncuya çarpma
@@ -464,10 +520,10 @@ function updateGame(dt){
     }
   }
   // dalış saldırısı
-  if(state.wave>=4&&enemies.length>0){
+  if(ew()>=4&&enemies.length>0){
     diveT-=dt;
     if(diveT<=0){
-      diveT=Math.max(1.1,3.4-state.wave*0.07);
+      diveT=Math.max(1.1,3.4-ew()*0.07);
       const idles=enemies.filter(e=>e.st==='idle'&&e.type!=='shoot');
       if(idles.length){
         const e=idles[(Math.random()*idles.length)|0];
@@ -493,7 +549,7 @@ function updateGame(dt){
         }
       }else{ // hedefli yelpaze
         for(let a=-1;a<=1;a++){
-          const dx=player.x-boss.x,dy=player.y-boss.y,l=Math.hypot(dx,dy)||1,sp=Math.min(340,190+state.wave*4);
+          const dx=player.x-boss.x,dy=player.y-boss.y,l=Math.hypot(dx,dy)||1,sp=Math.min(340,190+ew()*4);
           const an=Math.atan2(dy,dx)+a*0.22;
           eshoot(boss.x+Math.cos(an)*10,boss.y+30,boss.x+Math.cos(an)*100,boss.y+30+Math.sin(an)*100,sp);
         }
@@ -527,7 +583,7 @@ function updateGame(dt){
   }
 }
 function killBoss(){
-  const bonus=(500+state.wave*25)*state.mult;
+  const bonus=(500+state.level*60)*state.mult;
   state.score+=bonus;
   popup(boss.x,boss.y,'+'+bonus,'#ffd23e');
   explosion(boss.x,boss.y,'#9b5cff',70,true);
@@ -577,7 +633,7 @@ function render(t){
   // oyuncu
   if(player.alive&&(player.inv<=0||((t/90)|0)%2===0)){
     drawSpr((t/80|0)%2?'flame1':'flame2',player.x,player.y+PIX*6.5);
-    drawSpr('player',player.x,player.y);
+    drawSpr('ship'+shipTier(state.level),player.x,player.y);
   }
   // parçacıklar
   for(const p of parts){ctx.globalAlpha=Math.min(1,p.life*2);ctx.fillStyle=p.col;ctx.fillRect(p.x,p.y,p.s,p.s);}
@@ -586,9 +642,9 @@ function render(t){
   ctx.globalAlpha=1;
   renderHUD();
   if(waveBanner>0&&state.mode==='playing'&&!boss)
-    txt('DALGA '+state.wave,W/2,H*0.32,30,'#39d8ff');
+    txt('SEVİYE '+state.level+' · DALGA '+state.waveInLevel+'/5',W/2,H*0.32,24,'#39d8ff');
   if(waveBanner>0&&boss)
-    txt('!! BOSS !!',W/2,H*0.32,32,'#ff4fd8');
+    txt('!! SEVİYE '+state.level+' BOSS !!',W/2,H*0.32,26,'#ff4fd8');
   if(state.mode==='paused'){
     ctx.fillStyle='rgba(3,4,10,0.72)';ctx.fillRect(0,0,W,H);
     txt('DURAKLATILDI',W/2,H*0.4,30,'#39d8ff');
@@ -599,7 +655,7 @@ function render(t){
     ctx.fillStyle='rgba(3,4,10,0.78)';ctx.fillRect(0,0,W,H);
     txt('OYUN BİTTİ',W/2,H*0.3,34,'#ff3355');
     txt('SKOR: '+fmt(state.score),W/2,H*0.4,24,'#eaf6ff');
-    txt('DALGA: '+state.wave,W/2,H*0.46,17,'#9fb8d8');
+    txt('SEVİYE '+state.level+' · DALGA '+state.waveInLevel+'/5',W/2,H*0.46,17,'#9fb8d8');
     if(state.newRecord&&((t/300)|0)%2===0)txt('★ YENİ REKOR ★',W/2,H*0.52,20,'#ffd23e');
     if(overT>0.7){
       txt('TEKRAR OYNA — dokun',W/2,H*0.6,17,'#59ff7a');
@@ -613,7 +669,7 @@ function renderHUD(){
   const top=SAFE_T+22;
   txt(fmt(state.score),16,top,20,'#eaf6ff','left');
   if(state.mult>1)txt('x'+state.mult+' COMBO',16,top+24,14,'#ffd23e','left');
-  if(!boss)txt('DALGA '+state.wave,W/2,top,13,'#5b7ba6');
+  if(!boss)txt('SEV '+state.level+' ('+state.waveInLevel+'/5)',W/2,top,13,'#5b7ba6');
   // canlar
   const hc=SPR.heart;
   for(let i=0;i<state.lives;i++)
@@ -628,20 +684,30 @@ function renderHUD(){
 function renderMenu(t){
   menuT+=1/60;
   const cx=W/2;
-  txt('PIXEL GALAXY',cx,H*0.2,Math.min(40,W/9),'#39d8ff');
-  txt('DEFENDER',cx,H*0.2+Math.min(40,W/9),Math.min(30,W/12),'#ff4fd8');
-  // gemi önizleme
-  const shipY=H*0.42+Math.sin(menuT*2)*8;
+  txt('PIXEL GALAXY',cx,H*0.14,Math.min(36,W/9.5),'#39d8ff');
+  txt('DEFENDER',cx,H*0.14+Math.min(36,W/9.5),Math.min(26,W/13),'#ff4fd8');
+  // gemi önizleme — ulaşılan en yüksek seviyenin gemisi
+  const tier=shipTier(Math.max(state.highestLevel,1));
+  const shipY=H*0.33+Math.sin(menuT*2)*8;
   drawSpr((t/80|0)%2?'flame1':'flame2',cx,shipY+PIX*6.5);
-  drawSpr('player',cx,shipY);
-  if(((t/450)|0)%2===0)txt('BAŞLAMAK İÇİN DOKUN',cx,H*0.56,18,'#eaf6ff');
-  txt('REKOR: '+fmt(state.high)+'  ·  DALGA '+state.bestWave,cx,H*0.64,15,'#ffd23e');
-  txt('%100 ücretsiz · reklamsız · satın alma yok',cx,H*0.7,12,'#5b7ba6');
+  drawSpr('ship'+tier,cx,shipY);
+  txt('SEVİYE '+Math.max(state.highestLevel,1)+' GEMİSİ',cx,shipY+56,12,'#9fb8d8');
+  if(state.highestLevel>1){
+    const cr=continueRect(),rr=restartRect();
+    ctx.strokeStyle='#39d8ff';ctx.lineWidth=2;ctx.strokeRect(cr.x,cr.y,cr.w,cr.h);
+    txt('SEVİYE '+state.highestLevel+"'DEN DEVAM ET",cx,cr.y+cr.h/2,16,'#eaf6ff');
+    ctx.strokeStyle='#5b7ba6';ctx.strokeRect(rr.x,rr.y,rr.w,rr.h);
+    txt('BAŞTAN BAŞLA (Seviye 1)',cx,rr.y+rr.h/2,13,'#9fb8d8');
+  }else if(((t/450)|0)%2===0){
+    txt('BAŞLAMAK İÇİN DOKUN',cx,H*0.56,18,'#eaf6ff');
+  }
+  txt('REKOR: '+fmt(state.high)+'  ·  EN YÜKSEK SEVİYE: '+state.highestLevel,cx,H*0.78,14,'#ffd23e');
+  txt('%100 ücretsiz · reklamsız · satın alma yok',cx,H*0.83,11,'#5b7ba6');
   const sr=sndRect();
   ctx.strokeStyle='#2a5fa8';ctx.lineWidth=2;ctx.strokeRect(sr.x,sr.y,sr.w,sr.h);
   txt('SES: '+(sndOn?'AÇIK':'KAPALI'),sr.x+sr.w/2,sr.y+sr.h/2,14,sndOn?'#59ff7a':'#ff3355');
   if(SYNC.token)txt('GitHub senkron: '+(SYNC.status||'bağlı'),cx,H-SAFE_B-84,11,'#59ff7a');
-  txt('v1.0',W-14,H-SAFE_B-14,11,'#3a4a6b','right');
+  txt('v1.1',W-14,H-SAFE_B-14,11,'#3a4a6b','right');
 }
 
 /* ---------- ANA DÖNGÜ ---------- */
@@ -696,7 +762,7 @@ async function cloudLoad(){
     }
     if(data){
       if((data.high|0)>state.high){state.high=data.high|0;localStorage.setItem('pgd_high',state.high);}
-      if((data.bestWave|0)>state.bestWave){state.bestWave=data.bestWave|0;localStorage.setItem('pgd_wave',state.bestWave);}
+      if((data.highestLevel|0)>state.highestLevel){state.highestLevel=data.highestLevel|0;persistLevel();}
     }
     SYNC.status='senkron ✓';
   }catch(e){SYNC.status='bağlantı hatası';}
@@ -709,8 +775,8 @@ async function cloudSave(){
     SYNC.status='kaydediliyor…';uiStatus();
     const payload=JSON.stringify({
       game:'Pixel Galaxy Defender',
-      high:state.high,bestWave:state.bestWave,
-      lastScore:state.score,lastWave:state.wave,
+      high:state.high,highestLevel:state.highestLevel,
+      lastScore:state.score,lastLevel:state.level,
       updated:new Date().toISOString()
     },null,2);
     const files={};files[GIST_FILE]={content:payload};
