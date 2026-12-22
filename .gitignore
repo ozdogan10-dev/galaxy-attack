@@ -1,0 +1,14 @@
+# Agent / local metadata (never push to GitHub)
+.gemini/
+GEMINI.md
+
+# Local scripts & legacy broken sprite outputs
+assets/sprites/
+process_sprites.py
+__pycache__/
+*.pyc
+
+# OS / Editor junk
+.DS_Store
+Thumbs.db
+.vscode/

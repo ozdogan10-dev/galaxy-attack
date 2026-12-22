@@ -84,7 +84,7 @@ Her iki yol da Apple'ın güvenlik modeline tamamen uygundur — Safari'de çal�
 | 4 | Skor + combo, oyun sonu ekranı, en yüksek skor kaydı, başlangıç menüsü | Tam oyun |
 | 5 | iPhone testi: safe-area, dokunma hassasiyeti, performans, Ana Ekrana Ekle desteği | Telefona kurulum |
 
-Tüm kod `I:\VS_CODE\CLAUDE\Galaxy_Attack` klasörünüze kaydedilecek; her aşamada oynanabilir bir sürüm elinizde olacak.
+Tüm kod `I:\VS_CODE\ANTIGRAVITY\Galaksi_Savaslari` klasörüne kaydedilecek; her aşamada oynanabilir bir sürüm elinizde olacak.
 
 ### v2 — Kapsamlı Zenginleştirme (kullanıcının ekran görüntüleri + PLAN_v2.md ile eklendi)
 - **Gerçek çizim sprite'ları:** T3-T6 gemiler ve Seviye 5-8 boss'lar artık kullanıcının kendi ürettiği (Gemini AI, telif sorunsuz) görsellerden; T1-T2 gemiler ve Seviye 1-4 boss'lar hâlâ prosedürel piksel art.
@@ -111,3 +111,82 @@ Tüm kod `I:\VS_CODE\CLAUDE\Galaxy_Attack` klasörünüze kaydedilecek; her aşa
 - **localStorage:** Safari, siteyi 7 gün hiç açmazsanız verileri silebilir. Ana Ekrana eklenmiş uygulamalarda bu sorun pratikte yaşanmaz; yine de skor kaybına karşı basit bir "skoru dışa aktar" seçeneği eklenebilir.
 - **Telif:** İsim, logo, sprite ve sesler tamamen özgün olacak; "Galaxy Attack" adı yalnızca ilham kaynağı olarak anılır.
 - **PvP yok:** Gerçek çok oyunculu mod sunucu gerektirir ve ücretsiz/güvenli kapsamın dışındadır; skor rekabeti tek cihazda en-yüksek-skor üzerinden yürür.
+
+# Pixel Galaxy Defender — v2 Kapsamlı Revizyon Planı
+
+**Durum:** Bu bir plan dokümanıdır, henüz kod uygulanmadı. Oturum süreniz dolmak üzere olduğu için önce görsel kaynakları hazırladım ve tüm kapsamı buraya yazdım — bir sonraki oturumda doğrudan uygulamaya geçilebilir.
+
+**Kararlaştırılanlar:**
+- Görsel: `sprite_sheet/` klasörünüzdeki Gemini ile üretilmiş görsel kullanılacak (üretilmiş/özgün olduğu için telif sorunu yok). Yetersiz kaldığı yerlerde zenginleştirilmiş prosedürel piksel art ile tamamlanacak.
+- PvP: **atlanıyor** — gerçek zamanlı PvP bir sunucu/backend gerektirir (statik GitHub Pages + ücretsiz kapsamıyla çelişir). Onun yerine tek oyunculu "Survival" ve "Arena" modları eklenecek.
+
+---
+
+## 1. Görsel Kaynak — Zaten Hazırlandı
+
+`I:\VS_CODE\ANTIGRAVITY\Galaksi_Savaslari\sprite_src' dizininde **4 gemi + 4 boss** duruyor:
+
+| Dosya | İçerik |
+|---|---|
+| `ship_T_green.png` | Yeşil/turkuaz gemi (referans dalga 1) |
+| `ship_T_orange.png` | Turuncu/kırmızı ağır gemi (referans dalga 30) |
+| `ship_T_purple.png` | Mor/pembe sivri gemi (referans dalga 35) |
+| `ship_T_teal.png` | Mavi-turkuaz gemi, turuncu kanat (referans dalga 40) |
+| `boss_L5_teal.png` | Turkuaz/altın mekanik kuş boss + füze yelpazesi saldırısı |
+| `boss_L6_orange.png` | Turuncu ejderha-mekanik boss + odaklı lazer ışını saldırısı |
+| `boss_L7_purple.png` | Mor açılı mekanik boss + dönen spiral mermi saldırısı |
+| `boss_L8_bluecrystal.png` | Mavi kristal kanatlı boss + şarj topu/patlama saldırısı |
+
+Önemli: Bu kırpmalar otomatik yapıldı, kenarlarda hâlâ üst bilgi metni/skor yazısı kalıntıları var. **İlk uygulama adımı** bu görselleri temizlemek (arka planı şeffaflandırmak, gemi/boss'u efektlerden ayırmak, gerekirse üst yazıyı kırpmak) olacak.
+
+Kaynak dalga numaraları (25/30/35/40) tam olarak bizim "her seviye 5 dalga, 5.'si boss" yapımızla örtüşüyor — yani bu 4 tasarımı doğrudan **Seviye 5/6/7/8 boss'ları** olarak, 4 gemi görselini de **gemi kademe sistemimizin üst kademelerine** (T3-T6 gibi) haritalayabiliriz.
+
+## 2. Yeni Gemi/Boss Eşleştirmesi
+
+Mevcut sistemde 6 prosedürel piksel-art gemi kademesi var (T1-T6). Öneri:
+- **T1-T2:** Mevcut basit prosedürel piksel gemiler kalsın (oyunun ilk dakikaları, sade/öğretici).
+- **T3 → `ship_T_green.png`, T4 → orange, T5 → purple, T6 → teal**: gerçek çizim sprite'larına geçiş — oyuncu belirli bir güce ulaştığında görsel sıçrama hissedecek.
+- **Boss'lar:** Seviye 5 boss = teal (füze yelpazesi), Seviye 6 = orange (lazer ışını), Seviye 7 = purple (spiral mermi), Seviye 8 = blue crystal (şarj topu). Seviye 9+ bu 4 tasarım **döngüsel olarak tekrar eder** ama palet/boyut kademeli büyütülerek (ör. seviye 13 boss = teal tasarımın büyük/parlak versiyonu) tekrar hissi azaltılır.
+
+## 3. Yeni Silah/Saldırı Çeşitleri (görsellerden ilham)
+
+Şu an sadece düz/yelpaze mermi var. Eklenecekler:
+- **Odaklı Lazer Işını** (oyuncu T4+ütl kademesinden itibaren periyodik olarak): sabit süre boyunca sürekli hasar veren çizgi, görsel olarak parlayan sarı-turuncu ışın.
+- **Spiral/Vorteks Mermi Deseni** (boss saldırısı, Seviye 7 boss'undan itibaren): dönen mor mermi zinciri, kaçınması zor ama öngörülebilir desen.
+- **Şarj Topu Patlaması** (boss saldırısı, Seviye 8 boss'undan itibaren): boss önce bir enerji topu biriktirir (görsel uyarı), sonra radyal patlama.
+- Mevcut yelpaze/delici mermi sistemi (v1.1) korunur, bunlara ek olarak gelir.
+
+## 4. Yoğun Düşman Formasyonları (V-şekli dalgalar)
+
+Ekran görüntülerindeki gibi çok satırlı **V-formasyonu** düşman dizilimleri eklenecek: şu anki rastgele/ızgara dizilim yerine, belirli dalgalarda düşmanlar V şeklinde (uçlar öne, orta geride) net satırlar halinde girecek — özellikle "temiz süpürme" hissi veren düz mermi/yelpaze silahlarla senkronize çalışacak.
+
+## 5. Meta-İlerleme: Gemi Hangarı ve Yükseltmeler (ücretsiz, IAP yok)
+
+Ekran görüntülerindeki "Choose your main ship and Upgrade now!" ve "Combat Power" ekranlarından ilham alan, **tamamen oynanarak kazanılan** bir sistem:
+
+- Her koşuda kazanılan skorun bir kısmı **"Çekirdek Parçası"** adlı kalıcı bir para birimine dönüşür (koşu bitince skorun ör. %10'u eklenir).
+- Ana menüde yeni bir **"HANGAR"** ekranı: kazanılan çekirdek parçalarıyla kalıcı yükseltmeler satın alınır:
+  - **Güç (Power):** temel hasarı artırır (mevcut kademe sistemine ek çarpan)
+  - **Mermi Seviyesi (Bullet Level):** ateş hızını artırır
+  - **Cephanelik (ekstra can/kalkan başlangıcı)**
+- Ekranda referans görsellerdeki gibi bir **"Combat Power"** özet istatistiği gösterilir (tüm yükseltmelerin toplamından hesaplanan tek sayı).
+- Bu sistem, seviye içi geçici güçlenmeye (v1.1'deki T1-T6) **ek** bir kalıcı katman olur — ikisi çakışmaz: kalıcı yükseltmeler "temel gücünüzü", seviye kademesi "o koşudaki ek gücünüzü" belirler.
+
+## 6. Tek Oyunculu Ekstra Modlar (PvP yerine)
+
+- **Survival:** Sabit (örn. 3 dakika) süre boyunca hayatta kalmaya çalışılır, zorluk zamanla hızlanır, süre sonunda skor + bonus.
+- **Arena:** Sadece boss'larla art arda savaşılan, normal dalgaların atlandığı bir mod — "boss rush".
+- Her ikisi de mevcut GitHub Gist skor sistemine ayrı kategoriler olarak eklenir (ör. `survivalHigh`, `arenaHigh`).
+
+## 7. Uygulama Sırası (önerilen)
+
+1. Sprite temizliği: `sprites_src/` içindeki 8 görseli şeffaf arka planlı, efektlerden ayrılmış temiz PNG'lere dönüştür.
+2. Bu sprite'ları oyuna entegre et (canvas `drawImage`, mevcut prosedürel çizimin yerine T3-T6 gemiler ve Seviye5-8 boss'lar için).
+3. V-formasyon dalga dizilim sistemi.
+4. Yeni saldırı türleri (lazer ışını, spiral, şarj topu) — önce boss'larda, sonra oyuncu lazer ışını.
+5. Hangar/yükseltme ekranı + kalıcı çekirdek parçası ekonomisi.
+6. Survival/Arena modları + Gist skor alanları.
+7. Uçtan uca test (headless tarayıcı) + GitHub'a yükleme.
+
+Bu haliyle oyun, referans görsellerdeki zenginliğin büyük kısmını (çeşitli gemi/boss tasarımları, yoğun formasyonlar, çeşitli silah efektleri, kalıcı yükseltme ekonomisi) ücretsiz/sunucusuz yapıyla karşılayacak. Gerçek PvP hâlâ kapsam dışı (kasıtlı).
+
