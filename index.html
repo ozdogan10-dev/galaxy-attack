@@ -64,19 +64,38 @@
             <button id="btn-campaign-back" class="retro-btn back-btn">GERİ DÖN</button>
         </div>
 
-        <!-- Hangar Menu (Tabbed: Upgrades / Ships / Drones) -->
+        <!-- Hangar Menu (Live Showcase + 4 Tabs) -->
         <div id="hangar-menu" class="screen hidden">
-            <h2>HANGAR</h2>
-            <p class="hangar-wallet">Çekirdek Parçası: <span id="hangar-fragments">0</span> ÇP</p>
+            <h2>AMİRAL HANGARI</h2>
+            <p class="hangar-wallet">Çekirdek Parçası: <span id="hangar-fragments">0</span> ÇP &nbsp;|&nbsp; Modül Slotu: <span id="hangar-mod-slots">0/2</span></p>
 
-            <div class="hangar-tabs">
-                <button class="tab-btn active" data-tab="upgrades">YÜKSELTMELER</button>
-                <button class="tab-btn" data-tab="ships">GEMİLER</button>
-                <button class="tab-btn" data-tab="drones">DRONLAR</button>
+            <!-- Live Animated Flagship Showcase -->
+            <div class="hangar-showcase">
+                <canvas id="hangar-preview" width="128" height="128"></canvas>
+                <div class="showcase-info">
+                    <div class="showcase-head">
+                        <span id="showcase-name">VIPER MK</span>
+                        <span id="showcase-rank" class="rank-pill">MK-I</span>
+                    </div>
+                    <div class="stat-bars">
+                        <div class="sbar"><span>HAS</span><div class="sbar-track"><div id="bar-dmg" class="sbar-fill dmg"></div></div></div>
+                        <div class="sbar"><span>HIZ</span><div class="sbar-track"><div id="bar-spd" class="sbar-fill spd"></div></div></div>
+                        <div class="sbar"><span>ZIR</span><div class="sbar-track"><div id="bar-hp" class="sbar-fill hp"></div></div></div>
+                        <div class="sbar"><span>ÖZL</span><div class="sbar-track"><div id="bar-spc" class="sbar-fill spc"></div></div></div>
+                    </div>
+                    <button id="btn-evolve-ship" class="retro-btn small evolve-btn">EVRİMLEŞTİR (240 ÇP)</button>
+                </div>
             </div>
 
-            <!-- Tab 1: Permanent Upgrades -->
-            <div id="tab-upgrades" class="hangar-panel upgrades-list">
+            <div class="hangar-tabs">
+                <button class="tab-btn active" data-tab="upgrades">GÜÇ</button>
+                <button class="tab-btn" data-tab="ships">GEMİLER (7)</button>
+                <button class="tab-btn" data-tab="drones">DRON</button>
+                <button class="tab-btn" data-tab="modules">MODÜL</button>
+            </div>
+
+            <!-- Tab 1: Permanent Upgrades (5 Systems) -->
+            <div id="tab-upgrades" class="hangar-panel cards-list">
                 <div class="upgrade-item">
                     <div class="upgrade-info">
                         <span class="upgrade-name">Güç (Hasar) <strong id="lvl-power">Lv.1</strong></span>
@@ -98,6 +117,20 @@
                     </div>
                     <button id="btn-upg-ammo" class="retro-btn small">Geliştir (200 ÇP)</button>
                 </div>
+                <div class="upgrade-item">
+                    <div class="upgrade-info">
+                        <span class="upgrade-name">Dron Gücü <strong id="lvl-drone">Lv.1</strong></span>
+                        <small class="upgrade-desc">Dron hasarını ve atış hızını artırır</small>
+                    </div>
+                    <button id="btn-upg-drone" class="retro-btn small">Geliştir (150 ÇP)</button>
+                </div>
+                <div class="upgrade-item">
+                    <div class="upgrade-info">
+                        <span class="upgrade-name">Ganimet / ÇP <strong id="lvl-loot">Lv.1</strong></span>
+                        <small class="upgrade-desc">Daha sık düşen eşya ve +%10 ÇP</small>
+                    </div>
+                    <button id="btn-upg-loot" class="retro-btn small">Geliştir (150 ÇP)</button>
+                </div>
             </div>
 
             <!-- Tab 2: Ship Collection -->
@@ -105,6 +138,9 @@
 
             <!-- Tab 3: Galactic Drones -->
             <div id="tab-drones" class="hangar-panel cards-list hidden"></div>
+
+            <!-- Tab 4: Passive Module Chips (2 Active Slots) -->
+            <div id="tab-modules" class="hangar-panel cards-list hidden"></div>
 
             <button id="btn-hangar-back" class="retro-btn back-btn">GERİ DÖN</button>
         </div>

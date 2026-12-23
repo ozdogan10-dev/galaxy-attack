@@ -53,6 +53,7 @@ class Engine {
             'boss_L5_teal.png', 'boss_L6_orange.png', 'boss_L7_purple.png', 'boss_L8_bluecrystal.png',
             'ship_T_green.png', 'ship_T_orange.png', 'ship_T_purple.png', 'ship_T_teal.png',
             'ship_tesla_crimson.png', 'ship_omega_nova.png',
+            'ship_solar_phoenix.png', 'ship_frost_valkyrie.png', 'ship_phantom_eclipse.png',
             'alien_drone.png', 'alien_wasp.png', 'alien_mantis.png', 'alien_elite.png'
         ];
         this.loadedImages = 0;

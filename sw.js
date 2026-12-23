@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pixel-galaxy-defender-v4';
+const CACHE_NAME = 'pixel-galaxy-defender-v5';
 
 const PRECACHE_ASSETS = [
     './',
@@ -25,6 +25,9 @@ const PRECACHE_ASSETS = [
     './sprites_src/ship_T_teal.png',
     './sprites_src/ship_tesla_crimson.png',
     './sprites_src/ship_omega_nova.png',
+    './sprites_src/ship_solar_phoenix.png',
+    './sprites_src/ship_frost_valkyrie.png',
+    './sprites_src/ship_phantom_eclipse.png',
     './sprites_src/alien_drone.png',
     './sprites_src/alien_wasp.png',
     './sprites_src/alien_mantis.png',

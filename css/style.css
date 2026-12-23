@@ -260,13 +260,111 @@ html, body {
     display: none !important;
 }
 
+/* Hangar Live Showcase */
+.hangar-showcase {
+    width: 100%;
+    max-width: 450px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: linear-gradient(135deg, rgba(10, 22, 52, 0.88), rgba(24, 10, 44, 0.88));
+    border: 1px solid #0ff;
+    border-radius: 10px;
+    padding: 10px 12px;
+    margin-bottom: 12px;
+    box-shadow: 0 0 18px rgba(0, 240, 255, 0.18);
+}
+
+#hangar-preview {
+    width: 112px;
+    height: 112px;
+    background: radial-gradient(circle, rgba(20, 45, 90, 0.55), rgba(3, 4, 20, 0.95));
+    border: 1px solid rgba(0, 255, 255, 0.35);
+    border-radius: 8px;
+    flex-shrink: 0;
+    image-rendering: pixelated;
+}
+
+.showcase-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    text-align: left;
+}
+
+.showcase-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-weight: bold;
+    font-size: 0.92rem;
+    color: #fff;
+}
+
+.rank-pill {
+    background: linear-gradient(90deg, #ff9900, #ffea40);
+    color: #000;
+    font-size: 0.72rem;
+    font-weight: bold;
+    padding: 2px 7px;
+    border-radius: 4px;
+}
+
+.stat-bars {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.sbar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.68rem;
+    color: #bbb;
+}
+
+.sbar > span {
+    width: 24px;
+    font-weight: bold;
+}
+
+.sbar-track {
+    flex: 1;
+    height: 6px;
+    background: rgba(255, 255, 255, 0.12);
+    border-radius: 3px;
+    overflow: hidden;
+}
+
+.sbar-fill {
+    height: 100%;
+    border-radius: 3px;
+    transition: width 0.25s ease;
+}
+
+.sbar-fill.dmg { background: linear-gradient(90deg, #ff4444, #ffae00); }
+.sbar-fill.spd { background: linear-gradient(90deg, #00c8ff, #66ffff); }
+.sbar-fill.hp  { background: linear-gradient(90deg, #00cc66, #80ffaa); }
+.sbar-fill.spc { background: linear-gradient(90deg, #b833ff, #ff66cc); }
+
+.evolve-btn {
+    border-color: #ffdf40;
+    color: #ffea66;
+    width: 100%;
+    padding: 6px 10px !important;
+    font-size: 0.78rem !important;
+}
+
 /* Hangar Tabs & Cards */
 .hangar-tabs {
     display: flex;
-    gap: 8px;
-    margin-bottom: 16px;
+    gap: 6px;
+    margin-bottom: 12px;
     width: 100%;
-    max-width: 440px;
+    max-width: 450px;
 }
 
 .tab-btn {
@@ -274,8 +372,8 @@ html, body {
     background: rgba(0, 0, 0, 0.55);
     border: 1px solid #446;
     color: #aaa;
-    padding: 9px 6px;
-    font-size: 0.85rem;
+    padding: 8px 4px;
+    font-size: 0.76rem;
     font-weight: bold;
     cursor: pointer;
     border-radius: 6px;
@@ -291,12 +389,12 @@ html, body {
 .cards-list {
     width: 100%;
     max-width: 450px;
-    max-height: 54vh;
+    max-height: 40vh;
     overflow-y: auto;
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    margin-bottom: 20px;
+    gap: 9px;
+    margin-bottom: 14px;
     padding-right: 4px;
 }
 

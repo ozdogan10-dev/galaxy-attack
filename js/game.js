@@ -27,6 +27,8 @@ class Game {
             powerLvl: 1,
             speedLvl: 1,
             ammoLvl: 1,
+            droneLvl: 1,
+            lootLvl: 1,
             coreFragments: 0,
             highScoreEndless: 0,
             highScoreSurvival: 0,
@@ -34,8 +36,11 @@ class Game {
             maxLevelEndless: 1,
             selectedShip: 'viper',
             unlockedShips: ['viper'],
+            shipRanks: { viper: 1 },
             selectedDrone: 'pulse',
             unlockedDrones: ['pulse'],
+            unlockedModules: [],
+            equippedModules: [],
             campaignMaxUnlocked: 1,
             campaignStars: {}
         };
@@ -47,7 +52,10 @@ class Game {
                     ...defaultData,
                     ...parsed,
                     unlockedShips: Array.isArray(parsed.unlockedShips) ? parsed.unlockedShips : ['viper'],
+                    shipRanks: parsed.shipRanks && typeof parsed.shipRanks === 'object' ? { viper: 1, ...parsed.shipRanks } : { viper: 1 },
                     unlockedDrones: Array.isArray(parsed.unlockedDrones) ? parsed.unlockedDrones : ['pulse'],
+                    unlockedModules: Array.isArray(parsed.unlockedModules) ? parsed.unlockedModules : [],
+                    equippedModules: Array.isArray(parsed.equippedModules) ? parsed.equippedModules.slice(0, 2) : [],
                     campaignStars: parsed.campaignStars && typeof parsed.campaignStars === 'object' ? parsed.campaignStars : {}
                 };
             }
@@ -90,6 +98,8 @@ class Game {
                 powerLvl: Math.max(1, Math.min(10, Number(parsed.powerLvl) || 1)),
                 speedLvl: Math.max(1, Math.min(10, Number(parsed.speedLvl) || 1)),
                 ammoLvl: Math.max(1, Math.min(10, Number(parsed.ammoLvl) || 1)),
+                droneLvl: Math.max(1, Math.min(10, Number(parsed.droneLvl) || 1)),
+                lootLvl: Math.max(1, Math.min(10, Number(parsed.lootLvl) || 1)),
                 coreFragments: Math.max(0, Math.floor(Number(parsed.coreFragments) || 0)),
                 highScoreEndless: Math.max(0, Math.floor(Number(parsed.highScoreEndless) || 0)),
                 highScoreSurvival: Math.max(0, Math.floor(Number(parsed.highScoreSurvival) || 0)),
@@ -97,8 +107,11 @@ class Game {
                 maxLevelEndless: Math.max(1, Math.floor(Number(parsed.maxLevelEndless) || 1)),
                 selectedShip: SHIP_CATALOG.some(s => s.id === parsed.selectedShip) ? parsed.selectedShip : 'viper',
                 unlockedShips: Array.isArray(parsed.unlockedShips) && parsed.unlockedShips.length ? parsed.unlockedShips : ['viper'],
+                shipRanks: (parsed.shipRanks && typeof parsed.shipRanks === 'object') ? { viper: 1, ...parsed.shipRanks } : { viper: 1 },
                 selectedDrone: DRONE_CATALOG.some(d => d.id === parsed.selectedDrone) ? parsed.selectedDrone : 'pulse',
                 unlockedDrones: Array.isArray(parsed.unlockedDrones) && parsed.unlockedDrones.length ? parsed.unlockedDrones : ['pulse'],
+                unlockedModules: Array.isArray(parsed.unlockedModules) ? parsed.unlockedModules : [],
+                equippedModules: Array.isArray(parsed.equippedModules) ? parsed.equippedModules.slice(0, 2) : [],
                 campaignMaxUnlocked: Math.max(1, Math.min(CAMPAIGN_STAGES.length, Number(parsed.campaignMaxUnlocked) || 1)),
                 campaignStars: (parsed.campaignStars && typeof parsed.campaignStars === 'object') ? parsed.campaignStars : {}
             };
@@ -112,8 +125,66 @@ class Game {
 
     getCombatPower() {
         const shipBonus = this.saveData.unlockedShips.length * 15;
-        const droneBonus = this.saveData.unlockedDrones.length * 10;
-        return (this.saveData.powerLvl * 10) + (this.saveData.speedLvl * 10) + (this.saveData.ammoLvl * 10) + shipBonus + droneBonus;
+        const rankBonus = Object.values(this.saveData.shipRanks || {}).reduce((a, r) => a + Math.max(0, (r || 1) - 1) * 25, 0);
+        const droneBonus = this.saveData.unlockedDrones.length * 10 + (this.saveData.droneLvl || 1) * 8;
+        const modBonus = (this.saveData.equippedModules || []).length * 20;
+        return (this.saveData.powerLvl * 10) + (this.saveData.speedLvl * 10) + (this.saveData.ammoLvl * 10) + (this.saveData.lootLvl * 5) + shipBonus + rankBonus + droneBonus + modBonus;
+    }
+
+    getShipRank(shipId) {
+        return Math.max(1, Math.min(3, (this.saveData.shipRanks && this.saveData.shipRanks[shipId]) || 1));
+    }
+
+    evolveShip(shipId) {
+        if (!this.saveData.unlockedShips.includes(shipId)) return false;
+        const cfg = getShipConfig(shipId);
+        const curRank = this.getShipRank(shipId);
+        if (curRank >= 3) return false;
+        const cost = cfg.evolveCosts[curRank - 1];
+        if (this.saveData.coreFragments >= cost) {
+            this.saveData.coreFragments -= cost;
+            this.saveData.shipRanks[shipId] = curRank + 1;
+            this.save();
+            audio.playOverdrive();
+            return true;
+        }
+        audio.playTone(180, 'sawtooth', 0.16);
+        return false;
+    }
+
+    toggleOrBuyModule(modId) {
+        const cfg = getModuleConfig(modId);
+        if (!cfg) return false;
+
+        if (!this.saveData.unlockedModules.includes(modId)) {
+            if (this.saveData.coreFragments >= cfg.cost) {
+                this.saveData.coreFragments -= cfg.cost;
+                this.saveData.unlockedModules.push(modId);
+                if (this.saveData.equippedModules.length < 2) {
+                    this.saveData.equippedModules.push(modId);
+                }
+                this.save();
+                audio.playPowerUp();
+                return true;
+            }
+            audio.playTone(180, 'sawtooth', 0.16);
+            return false;
+        }
+
+        // Toggle equip (max 2 active slots)
+        const idx = this.saveData.equippedModules.indexOf(modId);
+        if (idx >= 0) {
+            this.saveData.equippedModules.splice(idx, 1);
+            audio.playTone(420, 'sine', 0.08);
+        } else {
+            if (this.saveData.equippedModules.length >= 2) {
+                this.saveData.equippedModules.shift(); // Replace oldest slot seamlessly
+            }
+            this.saveData.equippedModules.push(modId);
+            audio.playTone(760, 'sine', 0.08);
+        }
+        this.save();
+        return true;
     }
 
     getTotalCampaignStars() {
@@ -200,21 +271,31 @@ class Game {
 
         const shipCfg = getShipConfig(this.saveData.selectedShip);
         const droneCfg = getDroneConfig(this.saveData.selectedDrone);
+        const shipRank = this.getShipRank(shipCfg.id);
+        const rankDmgMult = 1 + (shipRank - 1) * 0.25; // MK-II: +25%, MK-III: +50%!
 
-        engine.player = new Player(engine.width / 2, engine.height - 110, shipCfg, droneCfg);
-        engine.player.power = this.saveData.powerLvl * (shipCfg.damageMult || 1.0);
+        engine.player = new Player(
+            engine.width / 2,
+            engine.height - 120,
+            shipCfg,
+            droneCfg,
+            shipRank,
+            this.saveData.droneLvl || 1,
+            this.saveData.equippedModules || []
+        );
+        engine.player.power = this.saveData.powerLvl * (shipCfg.damageMult || 1.0) * rankDmgMult;
         const baseRate = Math.max(0.06, 0.22 - (this.saveData.speedLvl * 0.015));
-        engine.player.fireRate = Math.max(0.055, baseRate * (shipCfg.fireRateMult || 1.0));
+        engine.player.fireRate = Math.max(0.052, baseRate * (shipCfg.fireRateMult || 1.0) * (1 - (shipRank - 1) * 0.05));
 
         // Checkpoint starter tier boost so continuing at higher levels feels fair
         if (mode === 'endless' && this.level >= 3) {
             engine.player.tier = Math.max(engine.player.tier, Math.min(4, Math.floor(this.level / 2) + 1));
         }
 
-        engine.player.maxHp = 1 + this.saveData.ammoLvl + (shipCfg.bonusHp || 0);
+        engine.player.maxHp = 1 + this.saveData.ammoLvl + (shipCfg.bonusHp || 0) + (shipRank >= 3 ? 1 : 0);
         engine.player.hp = engine.player.maxHp;
 
-        let starterShield = (this.saveData.ammoLvl >= 3 ? 1 : 0) + (shipCfg.bonusShield || 0);
+        let starterShield = (this.saveData.ammoLvl >= 3 ? 1 : 0) + (shipCfg.bonusShield || 0) + (shipRank >= 2 ? 1 : 0);
         if (droneCfg.id === 'aegis') starterShield += 1;
         engine.player.shieldHits = Math.min(engine.player.maxShieldHits, starterShield);
 
@@ -274,7 +355,8 @@ class Game {
         }
         engine.enemyBullets = [];
 
-        const empDamage = 18 + this.saveData.powerLvl * 6;
+        const empMult = engine.player.hasModule('overcharge') ? 1.4 : 1.0;
+        const empDamage = Math.round((18 + this.saveData.powerLvl * 6) * empMult);
         for (let e of engine.enemies) {
             if (e.dead || e.state === 'waiting') continue;
             e.takeDamage(empDamage);
@@ -335,8 +417,11 @@ class Game {
             }
         } else if (e.isElite) {
             engine.items.push(new Item(cx - 14, cy - 14, this.rollLootKind(true)));
-        } else if (Math.random() < 0.13) {
-            engine.items.push(new Item(cx - 14, cy - 14, this.rollLootKind(false)));
+        } else {
+            const dropRate = 0.13 + ((this.saveData.lootLvl || 1) - 1) * 0.015;
+            if (Math.random() < dropRate) {
+                engine.items.push(new Item(cx - 14, cy - 14, this.rollLootKind(false)));
+            }
         }
     }
 
@@ -548,6 +633,18 @@ class Game {
         const px = p.x + p.w / 2;
         const py = p.y + p.h / 2;
 
+        if (result.chronoSaved) {
+            // Chrono Rescue Module triggered!
+            audio.playEmpBomb();
+            engine.addShake(14, 0.45);
+            engine.addFlash('#ffdf55', 0.5);
+            engine.shockwaves.push(new Shockwave(px, py, 320, '#ffdf55', 7, 780));
+            engine.floatingTexts.push(new FloatingText(px, py - 30, '⏱️ CHRONO KURTARMA!', '#ffea66', 18));
+            engine.enemyBullets = [];
+            window.ui.updateHUDHP(p.hp, p.maxHp);
+            return true;
+        }
+
         if (result.shielded) {
             audio.playShieldHit();
             engine.addShake(6, 0.2);
@@ -580,13 +677,38 @@ class Game {
                    r1.y + r1.h > r2.y;
         };
 
+        const hasCrit = engine.player && engine.player.hasModule('crit');
         for (let b of engine.playerBullets) {
             if (b.dead) continue;
             for (let e of engine.enemies) {
                 if (e.dead || e.state === 'waiting') continue;
                 if (!b.hitEntities.has(e) && collide(b, e)) {
-                    e.takeDamage(b.dmg);
+                    const isCrit = hasCrit && Math.random() < 0.22;
+                    const hitDmg = isCrit ? b.dmg * 2 : b.dmg;
+                    e.takeDamage(hitDmg);
                     b.hitEntities.add(e);
+
+                    if (b.frost) {
+                        e.frostTimer = 2.6;
+                    }
+                    if (isCrit) {
+                        engine.floatingTexts.push(new FloatingText(e.x + e.w / 2, e.y - 6, 'CRIT!', '#ffea00', 13));
+                    }
+
+                    // Solar Phoenix AoE Splash Explosion!
+                    if (b.splashRadius > 0) {
+                        const bx = b.x + b.w / 2;
+                        const by = b.y + b.h / 2;
+                        engine.shockwaves.push(new Shockwave(bx, by, b.splashRadius, '#ff7722', 3, 360));
+                        for (let other of engine.enemies) {
+                            if (other === e || other.dead || other.state === 'waiting') continue;
+                            const dist = Math.hypot((other.x + other.w / 2) - bx, (other.y + other.h / 2) - by);
+                            if (dist <= b.splashRadius) {
+                                other.takeDamage(hitDmg * 0.55);
+                                if (other.dead) this.onEnemyKilled(other);
+                            }
+                        }
+                    }
 
                     if (!b.piercing) b.dead = true;
                     if (e instanceof Boss) audio.playBossHit();
@@ -670,7 +792,7 @@ class Game {
                         window.ui.updateHUDBuffs(p.shieldHits, p.overdriveTimer);
                     } else if (item.kind === 'overdrive') {
                         audio.playOverdrive();
-                        p.overdriveTimer = 7.0;
+                        p.overdriveTimer = p.hasModule('overcharge') ? 10.0 : 7.0;
                         engine.addFlash('#ffdf55', 0.25);
                         engine.shockwaves.push(new Shockwave(px, py, 130, '#ffae00', 5, 480));
                         window.ui.showWaveInfo('⚡ OVERDRIVE: ŞİMŞEK IŞINI!');
@@ -723,7 +845,22 @@ class Game {
         for (let b of engine.playerBullets) b.update(dt);
         for (let b of engine.enemyBullets) b.update(dt);
         for (let p of engine.particles) p.update(dt);
-        for (let i of engine.items) i.update(dt);
+        for (let i of engine.items) {
+            i.update(dt);
+            // Magnet Module pulls loot items toward the player ship from 230px away!
+            if (engine.player && !engine.player.dead && engine.player.hasModule('magnet')) {
+                const px = engine.player.x + engine.player.w / 2;
+                const py = engine.player.y + engine.player.h / 2;
+                const ix = i.x + i.w / 2;
+                const iy = i.y + i.h / 2;
+                const dist = Math.hypot(px - ix, py - iy);
+                if (dist > 4 && dist < 230) {
+                    const pull = 360 * dt;
+                    i.x += ((px - ix) / dist) * pull;
+                    i.y += ((py - iy) / dist) * pull;
+                }
+            }
+        }
         for (let sw of engine.shockwaves) sw.update(dt);
         for (let arc of engine.lightningArcs) arc.update(dt);
         for (let ft of engine.floatingTexts) ft.update(dt);
@@ -815,7 +952,8 @@ class Game {
             this.saveData.campaignMaxUnlocked = stage.id + 1;
         }
 
-        const baseFrags = Math.floor(this.score * 0.08);
+        const lootMult = 1 + ((this.saveData.lootLvl || 1) - 1) * 0.10;
+        const baseFrags = Math.floor(this.score * 0.08 * lootMult);
         const bonusFrags = isFirstClear ? stage.reward : Math.floor(stage.reward * 0.35);
         const totalFrags = baseFrags + bonusFrags;
         this.saveData.coreFragments += totalFrags;
@@ -837,7 +975,8 @@ class Game {
             window.ui.hideBossBar();
             window.ui.hideBossWarning();
         }
-        const gainedFrags = Math.floor(this.score * 0.08);
+        const lootMult = 1 + ((this.saveData.lootLvl || 1) - 1) * 0.10;
+        const gainedFrags = Math.floor(this.score * 0.08 * lootMult);
         this.saveData.coreFragments += gainedFrags;
 
         if (this.mode === 'endless' && this.score > this.saveData.highScoreEndless) {

@@ -151,10 +151,14 @@ class FloatingText {
 }
 
 class Player extends Entity {
-    constructor(x, y, shipConfig = null, droneConfig = null) {
-        super(x - 16, y - 16, 32, 32, '#0f0');
+    constructor(x, y, shipConfig = null, droneConfig = null, shipRank = 1, droneLvl = 1, modules = []) {
+        // Forgiving compact 28x28 core hitbox inside a majestic 76-108px flagship visual!
+        super(x - 14, y - 14, 28, 28, '#0f0');
         this.shipConfig = shipConfig || getShipConfig('viper');
         this.droneConfig = droneConfig || getDroneConfig('pulse');
+        this.shipRank = Math.max(1, Math.min(3, shipRank || 1)); // MK-I (1), MK-II (2), MK-III (3)
+        this.droneLvl = Math.max(1, droneLvl || 1);
+        this.modules = Array.isArray(modules) ? modules : [];
         this.tier = this.shipConfig.startTier || 1;
         this.power = 1;
         this.fireTimer = 0;
@@ -168,18 +172,32 @@ class Player extends Entity {
         this.overdriveTimer = 0;
         this.shieldHits = 0;
         this.maxShieldHits = 3;
-        this.moveSpeed = 430;
+        this.chronoAvailable = this.modules.includes('chrono');
+        this.moveSpeed = 440;
         this.animTime = 0;
         this.muzzleFlash = 0;
 
-        // Visual polish: banking, drones, afterimage trail
+        // Visual polish: banking, drones, afterimage trail, wingtip ribbon trails
         this.bank = 0;
         this.trail = [];
         this.trailTimer = 0;
+        this.wingTrails = [[], []];
         this.drones = [
-            { side: -1, x: x - 44, y: y + 10 },
-            { side: 1, x: x + 44, y: y + 10 }
+            { side: -1, x: x - 58, y: y + 12 },
+            { side: 1, x: x + 58, y: y + 12 }
         ];
+    }
+
+    hasModule(id) {
+        return this.modules.includes(id);
+    }
+
+    getDrawSize() {
+        const scale = this.shipConfig.visualScale || 1.0;
+        const base = 74 * scale; // Majestic hero scale (74px -> ~108px!)
+        const tierBoost = Math.min(this.tier - 1, 5) * 3.5;
+        const rankBoost = (this.shipRank - 1) * 5;
+        return Math.round(base + tierBoost + rankBoost);
     }
 
     hasLightningBeam() {
@@ -192,22 +210,32 @@ class Player extends Entity {
     }
 
     getBeamWidth() {
-        if (this.overdriveTimer > 0 || this.tier >= 6 || this.shipConfig.id === 'nova') return 26;
-        return 18;
+        const rankBonus = (this.shipRank - 1) * 4;
+        if (this.overdriveTimer > 0 || this.tier >= 6 || this.shipConfig.id === 'nova') return 28 + rankBonus;
+        return 20 + rankBonus;
     }
 
     takeDamage(amount) {
-        if (this.invulnTimer > 0) return { hit: false, shielded: false };
+        if (this.invulnTimer > 0) return { hit: false, shielded: false, chronoSaved: false };
 
         if (this.shieldHits > 0) {
             this.shieldHits--;
             this.invulnTimer = 0.9;
-            return { hit: true, shielded: true };
+            return { hit: true, shielded: true, chronoSaved: false };
+        }
+
+        // Chrono Rescue Module: saves player from fatal blow once per run!
+        if (this.hp - amount <= 0 && this.chronoAvailable) {
+            this.chronoAvailable = false;
+            this.hp = 1;
+            this.dead = false;
+            this.invulnTimer = 2.4;
+            return { hit: true, shielded: false, chronoSaved: true };
         }
 
         super.takeDamage(amount);
         this.invulnTimer = 1.25;
-        return { hit: true, shielded: false };
+        return { hit: true, shielded: false, chronoSaved: false };
     }
 
     update(dt) {
@@ -250,23 +278,37 @@ class Player extends Entity {
         const targetBank = Math.max(-1, Math.min(1, vxNow / 450));
         this.bank += (targetBank - this.bank) * Math.min(1, dt * 14);
 
-        // Update Wingmen Drones smoothly orbiting left & right
+        // Update Wingmen Drones smoothly orbiting wider around our majestic hull
         const cx = this.x + this.w / 2;
         const cy = this.y + this.h / 2;
-        const spreadX = 44 + Math.min(this.tier, 6) * 2.5;
+        const drawSize = this.getDrawSize();
+        const spreadX = Math.round(drawSize * 0.68) + 12;
         for (let d of this.drones) {
             const tx = cx + d.side * spreadX;
-            const ty = cy + 8 + Math.sin(this.animTime * 5 + d.side) * 6;
+            const ty = cy + 12 + Math.sin(this.animTime * 5 + d.side) * 6;
             d.x += (tx - d.x) * Math.min(1, dt * 12);
             d.y += (ty - d.y) * Math.min(1, dt * 12);
         }
 
-        // Motion afterimage trail on T4+ or Overdrive
-        if (this.tier >= 4 || this.overdriveTimer > 0) {
+        // Elegant glowing wingtip trails for majestic silhouette feel
+        const wingX = drawSize * 0.42;
+        const wingY = drawSize * 0.24;
+        this.wingTrails[0].push({ x: cx - wingX, y: cy + wingY, alpha: 0.55 });
+        this.wingTrails[1].push({ x: cx + wingX, y: cy + wingY, alpha: 0.55 });
+        for (let tArr of this.wingTrails) {
+            if (tArr.length > 9) tArr.shift();
+            for (let pt of tArr) {
+                pt.y += 140 * dt;
+                pt.alpha -= dt * 2.2;
+            }
+        }
+
+        // Motion afterimage trail on T4+, MK-II+, or Overdrive
+        if (this.tier >= 4 || this.shipRank >= 2 || this.overdriveTimer > 0) {
             this.trailTimer -= dt;
             if (this.trailTimer <= 0) {
                 this.trailTimer = 0.045;
-                this.trail.push({ x: this.x, y: this.y, alpha: 0.38, bank: this.bank });
+                this.trail.push({ x: this.x, y: this.y, alpha: 0.36, bank: this.bank });
                 if (this.trail.length > 5) this.trail.shift();
             }
         }
@@ -283,22 +325,23 @@ class Player extends Entity {
             this.fireTimer = Math.max(0.055, this.fireRate * rateMult);
         }
 
-        // Wingmen Drone firing & Aegis shield regen
+        // Wingmen Drone firing & Aegis shield regen (boosted by Hangar Drone Power)
         if (this.hasDrones()) {
             this.droneFireTimer -= dt;
             if (this.droneFireTimer <= 0) {
                 this.shootDrones();
                 const useMissile = (this.droneConfig && this.droneConfig.id === 'missile') || this.tier >= 5 || this.overdriveTimer > 0;
-                this.droneFireTimer = useMissile ? 0.62 : 0.44;
+                const droneSpeedMult = Math.max(0.55, 1 - (this.droneLvl - 1) * 0.045);
+                this.droneFireTimer = (useMissile ? 0.60 : 0.42) * droneSpeedMult;
             }
             if (this.droneConfig && this.droneConfig.id === 'aegis' && this.shieldHits < this.maxShieldHits) {
                 this.aegisTimer -= dt;
                 if (this.aegisTimer <= 0) {
-                    this.aegisTimer = 25;
+                    this.aegisTimer = Math.max(15, 26 - this.droneLvl);
                     this.shieldHits = Math.min(this.maxShieldHits, this.shieldHits + 1);
                     audio.playPowerUp();
-                    engine.shockwaves.push(new Shockwave(cx, cy, 90, '#00f6ff', 3, 380));
-                    engine.floatingTexts.push(new FloatingText(cx, cy - 26, '🛡️ AEGIS +1', '#00f6ff', 13));
+                    engine.shockwaves.push(new Shockwave(cx, cy, 95, '#00f6ff', 3, 380));
+                    engine.floatingTexts.push(new FloatingText(cx, cy - 28, '🛡️ AEGIS +1', '#00f6ff', 13));
                 }
             }
         }
@@ -433,14 +476,34 @@ class Player extends Entity {
     }
 
     draw(ctx) {
-        // Draw motion trail behind ship
         const sprite = this.getSprite();
-        const drawSize = 54 + Math.min(this.tier - 1, 5) * 3; // Grows from 54px (T1) -> 69px (T6)
+        const drawSize = this.getDrawSize();
+        const accent = this.shipConfig.accentColor || '#00f0ff';
 
+        // Wingtip ribbon trails
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 2.2;
+        for (let tArr of this.wingTrails) {
+            if (tArr.length < 2) continue;
+            for (let i = 1; i < tArr.length; i++) {
+                const a = Math.max(0, tArr[i].alpha);
+                if (a <= 0) continue;
+                ctx.globalAlpha = a * 0.55;
+                ctx.beginPath();
+                ctx.moveTo(tArr[i - 1].x, tArr[i - 1].y);
+                ctx.lineTo(tArr[i].x, tArr[i].y);
+                ctx.stroke();
+            }
+        }
+        ctx.restore();
+
+        // Draw motion trail behind ship
         if (sprite && this.trail.length > 0) {
             for (let t of this.trail) {
                 ctx.save();
-                ctx.globalAlpha = t.alpha * 0.45;
+                ctx.globalAlpha = t.alpha * 0.4;
                 ctx.translate(t.x + this.w / 2, t.y + this.h / 2);
                 ctx.rotate(t.bank * 0.16);
                 ctx.drawImage(sprite, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
@@ -459,57 +522,67 @@ class Player extends Entity {
         const cx = this.x + this.w / 2;
         const cy = this.y + this.h / 2;
 
-        // Tier aura / Overdrive aura
-        if (this.tier >= 4 || this.overdriveTimer > 0) {
+        // Majestic Evolution Command Halo (MK-II & MK-III) + Tier / Overdrive aura
+        if (this.shipRank >= 2 || this.tier >= 3 || this.overdriveTimer > 0) {
             ctx.save();
             ctx.globalCompositeOperation = 'lighter';
-            const auraR = drawSize * 0.58 + Math.sin(this.animTime * 10) * 4;
-            const auraGrad = ctx.createRadialGradient(cx, cy, 6, cx, cy, auraR);
-            if (this.overdriveTimer > 0 || this.tier >= 6) {
-                auraGrad.addColorStop(0, 'rgba(255, 210, 60, 0.35)');
-                auraGrad.addColorStop(1, 'rgba(255, 80, 0, 0)');
+            const auraR = drawSize * 0.62 + Math.sin(this.animTime * 8) * 4;
+            const auraGrad = ctx.createRadialGradient(cx, cy, 8, cx, cy, auraR);
+            if (this.overdriveTimer > 0 || this.shipRank >= 3) {
+                auraGrad.addColorStop(0, 'rgba(255, 215, 70, 0.36)');
+                auraGrad.addColorStop(1, 'rgba(255, 100, 0, 0)');
             } else {
-                auraGrad.addColorStop(0, 'rgba(180, 60, 255, 0.3)');
-                auraGrad.addColorStop(1, 'rgba(100, 0, 255, 0)');
+                auraGrad.addColorStop(0, 'rgba(120, 200, 255, 0.25)');
+                auraGrad.addColorStop(1, 'rgba(0, 120, 255, 0)');
             }
             ctx.fillStyle = auraGrad;
             ctx.beginPath();
             ctx.arc(cx, cy, auraR, 0, Math.PI * 2);
             ctx.fill();
+
+            // Rotating MK-II / MK-III Flagship Command Ring
+            if (this.shipRank >= 2) {
+                const ringR = drawSize * 0.56;
+                ctx.strokeStyle = this.shipRank >= 3 ? '#ffd94a' : accent;
+                ctx.lineWidth = this.shipRank >= 3 ? 2.4 : 1.5;
+                ctx.globalAlpha = 0.55;
+                ctx.setLineDash(this.shipRank >= 3 ? [16, 8] : [8, 10]);
+                ctx.beginPath();
+                ctx.arc(cx, cy, ringR, this.animTime * 1.4, this.animTime * 1.4 + Math.PI * 2);
+                ctx.stroke();
+                ctx.setLineDash([]);
+            }
             ctx.restore();
         }
 
-        // Ship body with banking tilt & evolving thrusters
+        // Ship body with banking tilt & multi-jet thrusters
         ctx.save();
         ctx.translate(cx, cy);
-        ctx.rotate(this.bank * 0.18);
-        ctx.scale(1 - Math.abs(this.bank) * 0.14, 1);
+        ctx.rotate(this.bank * 0.16);
+        ctx.scale(1 - Math.abs(this.bank) * 0.13, 1);
 
-        // Evolving thruster flames
-        const flameLen = (11 + this.tier * 2) + Math.sin(this.animTime * 45) * 4;
-        const thrusterColor = this.overdriveTimer > 0 ? '#ffae00'
-            : (this.tier >= 4 ? '#d44dff' : (this.tier === 3 ? '#ff8800' : '#00f0ff'));
+        // Majestic multi-jet afterburner flames
+        const flameLen = (15 + this.tier * 2.4 + this.shipRank * 3) + Math.sin(this.animTime * 48) * 5;
+        const thrusterColor = this.overdriveTimer > 0 ? '#ffae00' : accent;
 
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
-        if (this.tier === 1) {
+        const offsets = (this.shipRank >= 3 || this.tier >= 5)
+            ? [-0.25, -0.09, 0.09, 0.25]
+            : (this.tier >= 2 || this.shipRank >= 2 ? [-0.18, 0.18] : [0]);
+
+        for (let off of offsets) {
+            const tx = off * drawSize;
+            const len = off === 0 || Math.abs(off) < 0.12 ? flameLen : flameLen * 0.8;
+            const w = Math.abs(off) < 0.12 ? 9 : 7;
             ctx.fillStyle = thrusterColor;
-            ctx.fillRect(-4, drawSize * 0.32, 8, flameLen);
+            ctx.fillRect(tx - w / 2, drawSize * 0.34, w, len);
             ctx.fillStyle = '#fff';
-            ctx.fillRect(-2, drawSize * 0.32, 4, flameLen * 0.55);
-        } else {
-            // Dual afterburners
-            const offset = drawSize * 0.18;
-            for (let side of [-1, 1]) {
-                ctx.fillStyle = thrusterColor;
-                ctx.fillRect(side * offset - 4, drawSize * 0.32, 8, flameLen);
-                ctx.fillStyle = '#fff';
-                ctx.fillRect(side * offset - 2, drawSize * 0.32, 4, flameLen * 0.55);
-            }
+            ctx.fillRect(tx - w / 4, drawSize * 0.34, w / 2, len * 0.55);
         }
         ctx.restore();
 
-        // Draw ship sprite
+        // Draw majestic ship sprite
         if (sprite) {
             ctx.drawImage(sprite, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
         } else {
@@ -521,10 +594,10 @@ class Player extends Entity {
         if (this.muzzleFlash > 0) {
             ctx.save();
             ctx.globalCompositeOperation = 'lighter';
-            ctx.fillStyle = this.tier >= 4 ? '#e066ff' : '#fff480';
+            ctx.fillStyle = accent;
             ctx.beginPath();
-            ctx.arc(-14, -drawSize * 0.38, 5, 0, Math.PI * 2);
-            ctx.arc(14, -drawSize * 0.38, 5, 0, Math.PI * 2);
+            ctx.arc(-drawSize * 0.24, -drawSize * 0.38, 6, 0, Math.PI * 2);
+            ctx.arc(drawSize * 0.24, -drawSize * 0.38, 6, 0, Math.PI * 2);
             ctx.fill();
             ctx.restore();
         }
@@ -535,12 +608,11 @@ class Player extends Entity {
         if (this.shieldHits > 0) {
             ctx.save();
             ctx.globalCompositeOperation = 'lighter';
-            const r = drawSize * 0.56 + Math.sin(this.animTime * 8) * 2;
+            const r = drawSize * 0.55 + Math.sin(this.animTime * 8) * 2;
             ctx.strokeStyle = this.shieldHits >= 2 ? '#00f6ff' : '#70ffaa';
-            ctx.lineWidth = 2.5;
-            ctx.globalAlpha = 0.75;
+            ctx.lineWidth = 2.6;
+            ctx.globalAlpha = 0.78;
 
-            // Hexagonal force field
             ctx.beginPath();
             for (let i = 0; i < 6; i++) {
                 const a = this.animTime * 1.2 + (Math.PI / 3) * i;
@@ -563,44 +635,75 @@ class Player extends Entity {
         this.muzzleFlash = 0.05;
         const dmg = this.power;
         const cx = this.x + this.w / 2;
-        const bSpeed = -660;
+        const bSpeed = -680;
+        const spec = this.shipConfig.specialType || 'standard';
 
-        // Overdrive OR T4+ fires the signature dual purple side plasma cannons!
-        if (this.overdriveTimer > 0 || this.tier >= 4) {
-            engine.playerBullets.push(new Bullet(cx - 20, this.y - 8, 8, 22, '#b833ff', 0, -700, dmg * 1.15, false, 'plasma'));
-            engine.playerBullets.push(new Bullet(cx + 12, this.y - 8, 8, 22, '#b833ff', 0, -700, dmg * 1.15, false, 'plasma'));
-
-            if (this.tier === 4 && this.overdriveTimer <= 0) {
-                // Center heavy golden bolt before T5 continuous lightning unlocks
-                engine.playerBullets.push(new Bullet(cx - 4, this.y - 14, 8, 20, '#ffcf33', 0, -740, dmg * 1.4, true, 'plasma'));
+        // Unique Legendary Ship Signatures!
+        if (spec === 'frost') {
+            // Frost Valkyrie: Ice Crystal bolts that SLOW enemies!
+            const count = Math.min(5, 2 + Math.floor(this.tier / 2));
+            for (let i = 0; i < count; i++) {
+                const spread = (i - (count - 1) / 2) * 0.12;
+                const vx = Math.sin(spread) * 520;
+                const vy = -Math.cos(spread) * 680;
+                engine.playerBullets.push(new Bullet(cx - 4 + (i - (count - 1) / 2) * 14, this.y - 14, 8, 18, '#66f6ff', vx, vy, dmg * 1.08, this.tier >= 5, 'frost', { frost: true }));
             }
-            if (this.tier >= 6 || this.overdriveTimer > 0) {
-                // Extra angled wing bolts
-                engine.playerBullets.push(new Bullet(cx - 24, this.y + 2, 5, 14, '#0ff', -130, -640, dmg * 0.85, false, 'laser'));
-                engine.playerBullets.push(new Bullet(cx + 19, this.y + 2, 5, 14, '#0ff', 130, -640, dmg * 0.85, false, 'laser'));
+            return;
+        }
+
+        if (spec === 'splash') {
+            // Solar Phoenix: Explosive Fire Plasma Orbs with AoE Splash Damage!
+            engine.playerBullets.push(new Bullet(cx - 24, this.y - 10, 10, 20, '#ff6a1a', -35, -660, dmg * 1.15, false, 'plasma', { splashRadius: 72 }));
+            engine.playerBullets.push(new Bullet(cx + 14, this.y - 10, 10, 20, '#ff6a1a', 35, -660, dmg * 1.15, false, 'plasma', { splashRadius: 72 }));
+            if (this.tier >= 3 || this.overdriveTimer > 0) {
+                engine.playerBullets.push(new Bullet(cx - 6, this.y - 18, 12, 24, '#ffdf33', 0, -700, dmg * 1.35, false, 'plasma', { splashRadius: 88 }));
+            }
+            return;
+        }
+
+        if (spec === 'void') {
+            // Phantom Eclipse: Wide Piercing Dark-Matter Void Crescent Waves!
+            const waveW = 34 + this.tier * 4;
+            engine.playerBullets.push(new Bullet(cx - waveW / 2, this.y - 18, waveW, 14, '#c84bff', 0, -690, dmg * 1.28, true, 'void'));
+            engine.playerBullets.push(new Bullet(cx - 26, this.y - 8, 7, 20, '#a833ff', -55, -700, dmg * 0.95, false, 'plasma'));
+            engine.playerBullets.push(new Bullet(cx + 19, this.y - 8, 7, 20, '#a833ff', 55, -700, dmg * 0.95, false, 'plasma'));
+            return;
+        }
+
+        // Standard / Crimson Tesla / Omega Nova / Titan / Viper progression
+        if (this.overdriveTimer > 0 || this.tier >= 4) {
+            engine.playerBullets.push(new Bullet(cx - 24, this.y - 12, 9, 24, '#b833ff', 0, -710, dmg * 1.15, false, 'plasma'));
+            engine.playerBullets.push(new Bullet(cx + 15, this.y - 12, 9, 24, '#b833ff', 0, -710, dmg * 1.15, false, 'plasma'));
+
+            if (!this.hasLightningBeam()) {
+                engine.playerBullets.push(new Bullet(cx - 4, this.y - 18, 9, 22, '#ffcf33', 0, -750, dmg * 1.4, true, 'plasma'));
+            }
+            if (this.tier >= 6 || this.overdriveTimer > 0 || this.shipRank >= 3) {
+                engine.playerBullets.push(new Bullet(cx - 30, this.y, 5, 15, '#0ff', -135, -650, dmg * 0.85, false, 'laser'));
+                engine.playerBullets.push(new Bullet(cx + 25, this.y, 5, 15, '#0ff', 135, -650, dmg * 0.85, false, 'laser'));
             }
             return;
         }
 
         if (this.tier === 1) {
-            engine.playerBullets.push(new Bullet(this.x + 3, this.y - 6, 4, 15, '#ffea00', 0, bSpeed, dmg, false, 'laser'));
-            engine.playerBullets.push(new Bullet(this.x + this.w - 7, this.y - 6, 4, 15, '#ffea00', 0, bSpeed, dmg, false, 'laser'));
+            engine.playerBullets.push(new Bullet(cx - 16, this.y - 10, 4, 16, '#ffea00', 0, bSpeed, dmg, false, 'laser'));
+            engine.playerBullets.push(new Bullet(cx + 12, this.y - 10, 4, 16, '#ffea00', 0, bSpeed, dmg, false, 'laser'));
         } else if (this.tier === 2) {
-            engine.playerBullets.push(new Bullet(cx - 3, this.y - 12, 6, 18, '#ffea00', 0, bSpeed - 40, dmg * 1.1, false, 'laser'));
-            engine.playerBullets.push(new Bullet(this.x - 4, this.y + 2, 4, 14, '#00f6ff', -45, bSpeed, dmg * 0.9, false, 'laser'));
-            engine.playerBullets.push(new Bullet(this.x + this.w, this.y + 2, 4, 14, '#00f6ff', 45, bSpeed, dmg * 0.9, false, 'laser'));
+            engine.playerBullets.push(new Bullet(cx - 3, this.y - 16, 6, 18, '#ffea00', 0, bSpeed - 40, dmg * 1.1, false, 'laser'));
+            engine.playerBullets.push(new Bullet(cx - 20, this.y - 2, 5, 15, '#00f6ff', -45, bSpeed, dmg * 0.9, false, 'laser'));
+            engine.playerBullets.push(new Bullet(cx + 15, this.y - 2, 5, 15, '#00f6ff', 45, bSpeed, dmg * 0.9, false, 'laser'));
         } else if (this.tier === 3) {
-            // Heavy twin orange + angled side lasers
-            engine.playerBullets.push(new Bullet(cx - 11, this.y - 10, 6, 18, '#ff9100', 0, bSpeed - 20, dmg * 1.15, false, 'plasma'));
-            engine.playerBullets.push(new Bullet(cx + 5, this.y - 10, 6, 18, '#ff9100', 0, bSpeed - 20, dmg * 1.15, false, 'plasma'));
-            engine.playerBullets.push(new Bullet(cx - 18, this.y + 2, 4, 14, '#00f6ff', -105, bSpeed, dmg * 0.85, false, 'laser'));
-            engine.playerBullets.push(new Bullet(cx + 14, this.y + 2, 4, 14, '#00f6ff', 105, bSpeed, dmg * 0.85, false, 'laser'));
+            engine.playerBullets.push(new Bullet(cx - 14, this.y - 14, 7, 19, '#ff9100', 0, bSpeed - 20, dmg * 1.15, false, 'plasma'));
+            engine.playerBullets.push(new Bullet(cx + 7, this.y - 14, 7, 19, '#ff9100', 0, bSpeed - 20, dmg * 1.15, false, 'plasma'));
+            engine.playerBullets.push(new Bullet(cx - 24, this.y, 5, 15, '#00f6ff', -105, bSpeed, dmg * 0.85, false, 'laser'));
+            engine.playerBullets.push(new Bullet(cx + 19, this.y, 5, 15, '#00f6ff', 105, bSpeed, dmg * 0.85, false, 'laser'));
         }
     }
 
     shootDrones() {
         const useHoming = (this.droneConfig && this.droneConfig.id === 'missile') || this.tier >= 5 || this.overdriveTimer > 0;
-        const dmg = Math.max(1, this.power * (useHoming ? 0.95 : 0.65));
+        const droneBonus = 1 + (this.droneLvl - 1) * 0.16;
+        const dmg = Math.max(1, this.power * (useHoming ? 0.95 : 0.65) * droneBonus);
 
         for (let d of this.drones) {
             if (useHoming) {
@@ -614,17 +717,57 @@ class Player extends Entity {
 }
 
 class Bullet extends Entity {
-    constructor(x, y, w, h, color, vx, vy, dmg, piercing = false, style = 'laser') {
+    constructor(x, y, w, h, color, vx, vy, dmg, piercing = false, style = 'laser', extra = {}) {
         super(x, y, w, h, color);
         this.vx = vx;
         this.vy = vy;
         this.dmg = dmg;
         this.piercing = piercing;
         this.style = style;
+        this.frost = Boolean(extra.frost);
+        this.splashRadius = extra.splashRadius || 0;
         this.hitEntities = new Set();
     }
 
     draw(ctx) {
+        if (this.style === 'void') {
+            // Glowing Neon Purple Crescent Wave (Phantom Eclipse!)
+            ctx.save();
+            ctx.globalCompositeOperation = 'lighter';
+            const cx = this.x + this.w / 2;
+            const cy = this.y + this.h;
+            ctx.strokeStyle = this.color;
+            ctx.lineWidth = 6;
+            ctx.beginPath();
+            ctx.arc(cx, cy, this.w * 0.55, Math.PI * 1.15, Math.PI * 1.85);
+            ctx.stroke();
+            ctx.strokeStyle = '#fff';
+            ctx.lineWidth = 2.2;
+            ctx.stroke();
+            ctx.restore();
+            return;
+        }
+
+        if (this.style === 'frost') {
+            // Crystalline Ice Diamond Shard (Frost Valkyrie!)
+            ctx.save();
+            ctx.globalCompositeOperation = 'lighter';
+            const cx = this.x + this.w / 2;
+            const cy = this.y + this.h / 2;
+            ctx.fillStyle = '#55efff';
+            ctx.beginPath();
+            ctx.moveTo(cx, this.y);
+            ctx.lineTo(this.x + this.w, cy);
+            ctx.lineTo(cx, this.y + this.h);
+            ctx.lineTo(this.x, cy);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = '#fff';
+            ctx.fillRect(cx - 1.5, this.y + 3, 3, this.h - 6);
+            ctx.restore();
+            return;
+        }
+
         if (this.style === 'plasma') {
             ctx.save();
             ctx.globalCompositeOperation = 'lighter';
@@ -703,7 +846,8 @@ class HomingMissile extends Bullet {
 
 class Enemy extends Entity {
     constructor(x, y, type, level, options = {}) {
-        super(x, y, 34, 34, '#f00');
+        // Compact alien swarm (28x28 -> ~40px visual) so hero flagship looks commanding & majestic!
+        super(x, y, 28, 28, '#f00');
         this.type = type;
         this.level = level;
         this.isElite = Boolean(options.isElite || type === 'elite');
@@ -713,6 +857,7 @@ class Enemy extends Entity {
 
         this.speed = 135 + (level * 6);
         this.time = Math.random() * Math.PI * 2;
+        this.frostTimer = 0; // Slowed by Frost Valkyrie cryo crystals!
         this.diveTime = 0;
         this.diveVx = 0;
         this.diveVy = 0;
@@ -727,8 +872,8 @@ class Enemy extends Entity {
             this.scoreValue = 20 * level;
         } else if (type === 'tank') {
             this.color = '#888';
-            this.w = 46;
-            this.h = 46;
+            this.w = 42;
+            this.h = 42;
             this.hp = Math.round(this.hp * 2.8);
             this.maxHp = this.hp;
             this.speed = 95 + (level * 3);
@@ -736,8 +881,8 @@ class Enemy extends Entity {
         }
 
         if (this.isElite) {
-            this.w = 42;
-            this.h = 42;
+            this.w = 38;
+            this.h = 38;
             this.hp = Math.round((4 + level * 2.2) * 1.4);
             this.maxHp = this.hp;
             this.scoreValue = 65 * level;
@@ -802,7 +947,9 @@ class Enemy extends Entity {
 
     update(dt) {
         if (this.hitFlash > 0) this.hitFlash = Math.max(0, this.hitFlash - dt);
-        this.time += dt;
+        if (this.frostTimer > 0) this.frostTimer = Math.max(0, this.frostTimer - dt);
+        const effDt = this.frostTimer > 0 ? dt * 0.55 : dt;
+        this.time += effDt;
 
         if (this.state === 'waiting') {
             this.entryDelay -= dt;
@@ -813,13 +960,12 @@ class Enemy extends Entity {
         }
 
         if (this.state === 'entering') {
-            this.entryT += dt / this.entryDuration;
+            this.entryT += effDt / this.entryDuration;
             if (this.entryT >= 1) {
                 this.x = this.formationX;
                 this.y = this.formationY;
                 this.state = 'formation';
             } else {
-                // Smooth ease-out curve
                 const eased = 1 - Math.pow(1 - this.entryT, 2.2);
                 const pt = this.evalBezier(eased);
                 this.x = pt.x;
@@ -833,7 +979,7 @@ class Enemy extends Entity {
             this.y = this.formationY + Math.cos(this.time * 1.6) * 8;
 
             const diveChance = (this.type === 'tank' || this.isElite) ? 0.0008 : 0.0022;
-            if (Math.random() < diveChance * dt * 60) {
+            if (Math.random() < diveChance * effDt * 60) {
                 this.state = 'diving';
                 this.diveTime = 0;
                 this.divedShot = false;
@@ -850,7 +996,7 @@ class Enemy extends Entity {
                 this.diveVy = (dy / dist) * diveSpeed;
             }
 
-            this.fireTimer -= dt;
+            this.fireTimer -= effDt;
             if (this.fireTimer <= 0) {
                 this.shoot();
                 this.fireTimer = (this.type === 'shooter' || this.isElite)
@@ -858,13 +1004,13 @@ class Enemy extends Entity {
                     : (3.0 + Math.random() * 3.5);
             }
         } else if (this.state === 'diving') {
-            this.diveTime += dt;
+            this.diveTime += effDt;
             let extraVx = 0;
             if (this.type === 'zigzag') {
                 extraVx = Math.cos(this.diveTime * 9) * 180;
             }
-            this.x += (this.diveVx + extraVx) * dt;
-            this.y += this.diveVy * dt;
+            this.x += (this.diveVx + extraVx) * effDt;
+            this.y += this.diveVy * effDt;
 
             if (this.x < 4) this.x = 4;
             if (this.x + this.w > engine.width - 4) this.x = engine.width - this.w - 4;
@@ -930,8 +1076,10 @@ class Enemy extends Entity {
 
             if (this.hitFlash > 0) {
                 ctx.filter = 'brightness(2.5)';
+            } else if (this.frostTimer > 0) {
+                ctx.filter = 'hue-rotate(150deg) brightness(1.35)';
             }
-            ctx.drawImage(sprite, -this.w / 2 - 7, -this.h / 2 - 7, this.w + 14, this.h + 14);
+            ctx.drawImage(sprite, -this.w / 2 - 6, -this.h / 2 - 6, this.w + 12, this.h + 12);
             ctx.restore();
         } else {
             super.draw(ctx);
@@ -976,8 +1124,8 @@ class Boss extends Enemy {
     }
 
     constructor(level) {
-        super(engine.width / 2 - 60, 96, 'boss', level);
-        this.w = Math.min(126, Math.floor(engine.width * 0.35));
+        super(engine.width / 2 - 75, 96, 'boss', level);
+        this.w = Math.min(156, Math.floor(engine.width * 0.42));
         this.h = this.w;
         this.x = (engine.width - this.w) / 2;
         this.y = -this.h - 20;
