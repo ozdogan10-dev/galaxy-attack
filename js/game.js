@@ -14,6 +14,7 @@ class Game {
         // Campaign & run tracking
         this.campaignStage = null;
         this.hitsTakenThisRun = 0;
+        this.meteorTimer = 6.5;
 
         // Combo multiplier
         this.combo = 0;
@@ -249,6 +250,7 @@ class Game {
         this.survivalTime = 180;
         this.survivalSpawnTimer = 0;
         this.hitsTakenThisRun = 0;
+        this.meteorTimer = 6.0;
         this.combo = 0;
         this.comboTimer = 0;
         this.campaignStage = null;
@@ -314,11 +316,14 @@ class Game {
         }
 
         if (mode === 'arena') {
+            audio.setMusicMode('boss');
             this.triggerBossWarning();
         } else if (mode === 'survival') {
+            audio.setMusicMode('battle');
             window.ui.showWaveInfo('HAYATTA KAL! (03:00)');
             this.spawnSurvivalBatch(5);
         } else {
+            audio.setMusicMode('battle');
             this.spawnWave();
         }
     }
@@ -341,26 +346,35 @@ class Game {
         if (window.ui) window.ui.updateHUDBomb(this.empBombs);
 
         audio.playEmpBomb();
-        engine.addShake(14, 0.5);
-        engine.addFlash('#66f3ff', 0.45);
+        engine.addHitStop(0.055);
+        engine.addShake(16, 0.55);
+        engine.addFlash('#66f3ff', 0.5);
 
         const px = engine.player.x + engine.player.w / 2;
         const py = engine.player.y + engine.player.h / 2;
-        engine.shockwaves.push(new Shockwave(px, py, Math.max(engine.width, engine.height), '#00f6ff', 8, 950));
-        engine.shockwaves.push(new Shockwave(px, py, Math.max(engine.width, engine.height) * 0.75, '#ffffff', 4, 780));
-        engine.floatingTexts.push(new FloatingText(px, py - 30, 'EMP PATLAMASI!', '#00f6ff', 18));
+        engine.shockwaves.push(new Shockwave(px, py, Math.max(engine.width, engine.height), '#00f6ff', 9, 980));
+        engine.shockwaves.push(new Shockwave(px, py, Math.max(engine.width, engine.height) * 0.75, '#ffffff', 5, 800));
+        engine.floatingTexts.push(new FloatingText(px, py - 30, 'EMP KIYAMETİ!', '#00f6ff', 19));
 
         for (let b of engine.enemyBullets) {
             this.spawnExplosion(b.x, b.y, '#00f6ff', 2);
         }
         engine.enemyBullets = [];
 
+        // Shatter all incoming flaming meteors too!
+        for (let m of engine.meteors) {
+            if (m.dead) continue;
+            m.dead = true;
+            this.spawnDevastation(m.x + m.w / 2, m.y + m.h / 2, 'medium', '#ff7722');
+            this.addScore(m.scoreValue);
+        }
+
         const empMult = engine.player.hasModule('overcharge') ? 1.4 : 1.0;
         const empDamage = Math.round((18 + this.saveData.powerLvl * 6) * empMult);
         for (let e of engine.enemies) {
-            if (e.dead || e.state === 'waiting') continue;
+            if (e.dead || e.state === 'waiting' || e.state === 'dying') continue;
             e.takeDamage(empDamage);
-            this.spawnExplosion(e.x + e.w / 2, e.y + e.h / 2, '#00f6ff', 10);
+            this.spawnDevastation(e.x + e.w / 2, e.y + e.h / 2, 'small', '#00f6ff');
             if (e.dead) {
                 this.onEnemyKilled(e);
             }
@@ -382,8 +396,65 @@ class Game {
         return 'bomb';
     }
 
+    spawnDevastation(x, y, intensity = 'normal', color = '#ff6a1a') {
+        if (intensity === 'supernova') {
+            engine.fireballs.push(new Fireball(x, y, 95, '#ffea00'));
+            engine.fireballs.push(new Fireball(x - 24, y - 16, 65, '#ff4411'));
+            engine.fireballs.push(new Fireball(x + 24, y + 18, 65, '#ff8800'));
+            engine.shockwaves.push(new Shockwave(x, y, 260, '#ffea00', 8, 620));
+            engine.shockwaves.push(new Shockwave(x, y, 190, '#ffffff', 5, 500));
+            for (let i = 0; i < 24; i++) engine.debris.push(new Debris(x, y, '#ffaa33'));
+            this.spawnExplosion(x, y, '#ffdf55', 45, 1.5);
+        } else if (intensity === 'medium') {
+            engine.fireballs.push(new Fireball(x, y, 42, color));
+            engine.shockwaves.push(new Shockwave(x, y, 95, color, 4, 440));
+            for (let i = 0; i < 8; i++) engine.debris.push(new Debris(x, y, color));
+            this.spawnExplosion(x, y, color, 20, 1.15);
+        } else if (intensity === 'small') {
+            engine.fireballs.push(new Fireball(x, y, 22, color));
+            this.spawnExplosion(x, y, color, 8, 0.9);
+        } else {
+            engine.fireballs.push(new Fireball(x, y, 30, color));
+            for (let i = 0; i < 4; i++) engine.debris.push(new Debris(x, y, color));
+            this.spawnExplosion(x, y, color, 14, 1.0);
+        }
+    }
+
+    finalizeBossKill(boss) {
+        const cx = boss.x + boss.w / 2;
+        const cy = boss.y + boss.h / 2;
+
+        audio.playEmpBomb();
+        audio.setMusicMode('battle');
+        engine.addHitStop(0.06);
+        engine.addSlowMo(0.45, 0.45);
+        engine.addShake(18, 0.65);
+        engine.addFlash('#ffef99', 0.55);
+        this.spawnDevastation(cx, cy, 'supernova');
+
+        this.combo++;
+        this.comboTimer = 4.5;
+        const mult = this.getComboMultiplier();
+        if (window.ui) {
+            window.ui.updateHUDCombo(this.combo, mult);
+            window.ui.hideBossBar();
+        }
+
+        const finalScore = Math.round(boss.scoreValue * mult);
+        this.addScore(finalScore);
+        engine.floatingTexts.push(new FloatingText(cx, cy - 10, `💥 +${finalScore}`, '#ffea00', 22));
+
+        engine.items.push(new Item(cx - 28, cy - 14, 'power'));
+        engine.items.push(new Item(cx + 8, cy - 14, Math.random() < 0.5 ? 'overdrive' : 'shield'));
+
+        if (this.mode === 'campaign' && this.campaignStage) {
+            engine.enemies.forEach(en => { if (en !== boss) en.dead = true; });
+            this.campaignVictory();
+        }
+    }
+
     onEnemyKilled(e) {
-        const isBoss = e instanceof Boss;
+        if (e instanceof Boss) return; // Bosses use cinematic multi-stage finalizeBossKill()
         const cx = e.x + e.w / 2;
         const cy = e.y + e.h / 2;
 
@@ -392,30 +463,21 @@ class Game {
         const mult = this.getComboMultiplier();
         if (window.ui) window.ui.updateHUDCombo(this.combo, mult);
 
-        audio.playExplosion(isBoss || e.isElite);
-        engine.addShake(isBoss ? 12 : (e.isElite ? 6 : 3), isBoss ? 0.48 : 0.14);
-        this.spawnExplosion(cx, cy, isBoss ? '#ffea00' : (e.isElite ? '#ffd700' : '#ff6622'), isBoss ? 46 : (e.isElite ? 26 : 16));
-        if (isBoss || e.isElite) {
-            engine.shockwaves.push(new Shockwave(cx, cy, isBoss ? 185 : 100, '#ffea00', 6, 480));
-        }
+        if (this.combo === 10) window.ui.showWaveInfo('🔥 KATLİAM! (10 COMBO)');
+        else if (this.combo === 20) window.ui.showWaveInfo('⚡ DURDURULAMAZ! (20 COMBO)');
+        else if (this.combo === 35) window.ui.showWaveInfo('💀 GALAKTİK KIYAMET! (x5)');
+
+        audio.playExplosion(e.isElite || e.type === 'tank');
+        if (e.isElite) engine.addHitStop(0.032);
+        engine.addShake(e.isElite ? 8 : (e.type === 'tank' ? 6 : 3.5), e.isElite ? 0.24 : 0.14);
+        this.spawnDevastation(cx, cy, e.isElite || e.type === 'tank' ? 'medium' : 'normal', e.isElite ? '#ffd700' : '#ff6622');
 
         const finalScore = Math.round(e.scoreValue * mult);
         this.addScore(finalScore);
         const scoreLabel = mult > 1 ? `+${finalScore} x${mult}` : `+${finalScore}`;
-        engine.floatingTexts.push(new FloatingText(cx, cy, scoreLabel, isBoss || e.isElite ? '#ffea00' : '#fff', isBoss ? 18 : 12));
+        engine.floatingTexts.push(new FloatingText(cx, cy, scoreLabel, e.isElite ? '#ffea00' : '#fff', e.isElite ? 16 : 12));
 
-        if (isBoss) {
-            if (window.ui) window.ui.hideBossBar();
-            engine.items.push(new Item(cx - 28, cy - 14, 'power'));
-            engine.items.push(new Item(cx + 8, cy - 14, Math.random() < 0.5 ? 'overdrive' : 'shield'));
-
-            // Campaign stage cleared when stage Boss is defeated!
-            if (this.mode === 'campaign' && this.campaignStage) {
-                // Clear leftover minions cleanly
-                engine.enemies.forEach(en => { if (en !== e) en.dead = true; });
-                this.campaignVictory();
-            }
-        } else if (e.isElite) {
+        if (e.isElite) {
             engine.items.push(new Item(cx - 14, cy - 14, this.rollLootKind(true)));
         } else {
             const dropRate = 0.13 + ((this.saveData.lootLvl || 1) - 1) * 0.015;
@@ -565,6 +627,7 @@ class Game {
             boss.bossName = this.campaignStage.boss;
         }
         engine.enemies.push(boss);
+        audio.setMusicMode('boss');
         if (window.ui) {
             window.ui.hideBossWarning();
             window.ui.updateBossBar(boss.bossName, boss.hp, boss.maxHp, boss.phase);
@@ -572,9 +635,9 @@ class Game {
         }
     }
 
-    spawnExplosion(x, y, color, count = 16) {
+    spawnExplosion(x, y, color, count = 16, speedMult = 1) {
         for (let i = 0; i < count; i++) {
-            engine.particles.push(new Particle(x, y, color));
+            engine.particles.push(new Particle(x, y, color, speedMult));
         }
     }
 
@@ -592,8 +655,22 @@ class Game {
         const baseChains = (p.overdriveTimer > 0 || p.tier >= 6) ? 2 : 1;
         const chainTargets = baseChains + (p.shipConfig.extraChains || 0);
 
+        // Lightning beam also slices through incoming Flaming Meteors!
+        for (let m of engine.meteors) {
+            if (m.dead || m.warnTimer > 0) continue;
+            if ((m.x + m.w) > (beamCx - halfW) && m.x < (beamCx + halfW) && m.y < p.y) {
+                m.takeDamage(beamDmg);
+                this.spawnExplosion(m.x + m.w / 2, m.y + m.h / 2, '#ffdf55', 2);
+                if (m.dead) {
+                    audio.playExplosion(false);
+                    this.spawnDevastation(m.x + m.w / 2, m.y + m.h / 2, 'medium', '#ff6a1a');
+                    this.addScore(m.scoreValue);
+                }
+            }
+        }
+
         for (let e of engine.enemies) {
-            if (e.dead || e.state === 'waiting') continue;
+            if (e.dead || e.state === 'waiting' || e.state === 'dying') continue;
             const ex = e.x + e.w / 2;
             const ey = e.y + e.h / 2;
             const overlapsX = (e.x + e.w) > (beamCx - halfW) && e.x < (beamCx + halfW);
@@ -681,7 +758,7 @@ class Game {
         for (let b of engine.playerBullets) {
             if (b.dead) continue;
             for (let e of engine.enemies) {
-                if (e.dead || e.state === 'waiting') continue;
+                if (e.dead || e.state === 'waiting' || e.state === 'dying') continue;
                 if (!b.hitEntities.has(e) && collide(b, e)) {
                     const isCrit = hasCrit && Math.random() < 0.22;
                     const hitDmg = isCrit ? b.dmg * 2 : b.dmg;
@@ -722,8 +799,39 @@ class Game {
             }
         }
 
+        // Player bullets vs Flaming Meteors
+        for (let b of engine.playerBullets) {
+            if (b.dead) continue;
+            for (let m of engine.meteors) {
+                if (m.dead || m.warnTimer > 0) continue;
+                if (!b.hitEntities.has(m) && collide(b, m)) {
+                    m.takeDamage(b.dmg);
+                    b.hitEntities.add(m);
+                    if (!b.piercing) b.dead = true;
+                    this.spawnExplosion(b.x, b.y, '#ff8833', 4);
+                    if (m.dead) {
+                        audio.playExplosion(false);
+                        engine.addShake(5, 0.18);
+                        this.spawnDevastation(m.x + m.w / 2, m.y + m.h / 2, 'medium', '#ff6a1a');
+                        this.addScore(m.scoreValue);
+                        engine.floatingTexts.push(new FloatingText(m.x + m.w / 2, m.y, `+${m.scoreValue}`, '#ffae42', 14));
+                    }
+                }
+            }
+        }
+
         const p = engine.player;
         if (p && !p.dead) {
+            // Flaming Meteors vs Player
+            for (let m of engine.meteors) {
+                if (m.dead || m.warnTimer > 0) continue;
+                if (collide(m, p)) {
+                    if (this.handlePlayerHit(1)) {
+                        m.dead = true;
+                        this.spawnDevastation(m.x + m.w / 2, m.y + m.h / 2, 'medium', '#ff4411');
+                    }
+                }
+            }
             for (let e of engine.enemies) {
                 if (e instanceof Boss && !e.dead && e.laserState === 'firing') {
                     const laserRect = {
@@ -748,7 +856,7 @@ class Game {
             }
 
             for (let e of engine.enemies) {
-                if (e.dead || e.state === 'waiting') continue;
+                if (e.dead || e.state === 'waiting' || e.state === 'dying') continue;
                 if (collide(e, p)) {
                     if (this.handlePlayerHit(1)) {
                         if (e instanceof Boss) {
@@ -842,9 +950,22 @@ class Game {
         }
 
         for (let e of engine.enemies) e.update(dt);
+        for (let m of engine.meteors) m.update(dt);
         for (let b of engine.playerBullets) b.update(dt);
         for (let b of engine.enemyBullets) b.update(dt);
         for (let p of engine.particles) p.update(dt);
+        for (let fb of engine.fireballs) fb.update(dt);
+        for (let d of engine.debris) d.update(dt);
+
+        // Periodic Flaming Meteor / War Debris Hazard (Wave 3+ or Survival)
+        if ((this.mode === 'survival' || this.wave >= 3 || this.level >= 2) && this.bossWarningTimer <= 0) {
+            this.meteorTimer -= dt;
+            if (this.meteorTimer <= 0) {
+                this.meteorTimer = Math.max(3.8, 7.2 - this.level * 0.25);
+                const mx = 36 + Math.random() * Math.max(60, engine.width - 110);
+                engine.meteors.push(new Meteor(mx, this.level));
+            }
+        }
         for (let i of engine.items) {
             i.update(dt);
             // Magnet Module pulls loot items toward the player ship from 230px away!
@@ -876,6 +997,7 @@ class Game {
         }
 
         engine.enemies = engine.enemies.filter(e => !e.dead && e.y < engine.height + 220);
+        engine.meteors = engine.meteors.filter(m => !m.dead);
         engine.playerBullets = engine.playerBullets.filter(
             b => !b.dead && b.y > -60 && b.y < engine.height + 60 && b.x > -60 && b.x < engine.width + 60
         );
@@ -883,6 +1005,8 @@ class Game {
             b => !b.dead && b.y > -60 && b.y < engine.height + 60 && b.x > -60 && b.x < engine.width + 60
         );
         engine.particles = engine.particles.filter(p => !p.dead);
+        engine.fireballs = engine.fireballs.filter(fb => !fb.dead);
+        engine.debris = engine.debris.filter(d => !d.dead);
         engine.items = engine.items.filter(i => !i.dead);
         engine.shockwaves = engine.shockwaves.filter(sw => !sw.dead);
         engine.lightningArcs = engine.lightningArcs.filter(arc => !arc.dead);
@@ -935,6 +1059,7 @@ class Game {
 
     campaignVictory() {
         engine.running = false;
+        audio.stopMusic();
         if (window.ui) {
             window.ui.hideBossBar();
             window.ui.hideBossWarning();
@@ -971,6 +1096,7 @@ class Game {
 
     gameOver(survivalWin = false) {
         engine.running = false;
+        audio.stopMusic();
         if (window.ui) {
             window.ui.hideBossBar();
             window.ui.hideBossWarning();

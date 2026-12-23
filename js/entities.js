@@ -1154,22 +1154,44 @@ class Boss extends Enemy {
     }
 
     takeDamage(amount) {
-        super.takeDamage(amount);
-        if (!this.dead && this.phase === 1 && this.hp <= this.maxHp * 0.5) {
+        if (this.state === 'dying') return;
+        this.hp -= amount;
+        this.hitFlash = 0.08;
+        if (this.hp <= 0) {
+            this.hp = 0;
+            this.startDeathSequence();
+            return;
+        }
+        if (this.phase === 1 && this.hp <= this.maxHp * 0.5) {
             this.enterPhase2();
         }
+    }
+
+    startDeathSequence() {
+        this.state = 'dying';
+        this.deathTimer = 1.15;
+        this.deathBurstTimer = 0;
+        this.laserState = 'idle';
+        this.pendingShots = [];
+        engine.addHitStop(0.045);
+        engine.addSlowMo(0.55, 0.45);
+        engine.addShake(14, 1.15);
+        audio.playExplosion(true);
+        if (window.ui) window.ui.updateBossBar(this.bossName, 0, this.maxHp, this.phase);
     }
 
     enterPhase2() {
         this.phase = 2;
         this.vx = Math.sign(this.vx || 1) * (Math.abs(this.vx || 100) * 1.38);
         audio.playBossEnrage();
-        engine.addShake(12, 0.45);
-        engine.addFlash('#ff2200', 0.3);
+        audio.setMusicMode('enrage');
+        engine.addHitStop(0.04);
+        engine.addShake(14, 0.55);
+        engine.addFlash('#ff1800', 0.36);
         const cx = this.x + this.w / 2;
         const cy = this.y + this.h / 2;
-        engine.shockwaves.push(new Shockwave(cx, cy, 200, '#ff3300', 7, 520));
-        engine.floatingTexts.push(new FloatingText(cx, cy, '⚠ FAZ 2: ÖFKE!', '#ff4444', 18));
+        engine.shockwaves.push(new Shockwave(cx, cy, 240, '#ff2200', 8, 560));
+        engine.floatingTexts.push(new FloatingText(cx, cy, '💀 FAZ 2: ÖFKE!', '#ff4444', 20));
         if (window.ui) window.ui.showWaveInfo(`🔥 ${this.bossName} ÖFKELENDİ! (FAZ 2)`);
         this.summonMinions();
     }
@@ -1196,6 +1218,27 @@ class Boss extends Enemy {
     update(dt) {
         if (this.hitFlash > 0) this.hitFlash = Math.max(0, this.hitFlash - dt);
         this.time += dt;
+
+        // Multi-stage cascading Boss Supernova Detonation!
+        if (this.state === 'dying') {
+            this.deathTimer -= dt;
+            this.deathBurstTimer -= dt;
+            this.x += (Math.random() - 0.5) * 6;
+            if (this.deathBurstTimer <= 0) {
+                this.deathBurstTimer = 0.13;
+                const bx = this.x + Math.random() * this.w;
+                const by = this.y + Math.random() * this.h;
+                engine.fireballs.push(new Fireball(bx, by, 34 + Math.random() * 28));
+                engine.shockwaves.push(new Shockwave(bx, by, 90, '#ffae00', 4, 420));
+                for (let k = 0; k < 4; k++) engine.debris.push(new Debris(bx, by, '#ff8833'));
+                audio.playExplosion(false);
+            }
+            if (this.deathTimer <= 0) {
+                this.dead = true;
+                if (window.game) window.game.finalizeBossKill(this);
+            }
+            return;
+        }
 
         // Process queued boss burst shots cleanly with dt
         for (let i = this.pendingShots.length - 1; i >= 0; i--) {
@@ -1396,26 +1439,209 @@ class Boss extends Enemy {
 }
 
 class Particle extends Entity {
-    constructor(x, y, color) {
-        super(x, y, 4, 4, color);
+    constructor(x, y, color, speedMult = 1) {
+        super(x, y, 3, 3, color);
         const angle = Math.random() * Math.PI * 2;
-        const speed = Math.random() * 160 + 50;
+        const speed = (Math.random() * 220 + 70) * speedMult;
         this.vx = Math.cos(angle) * speed;
         this.vy = Math.sin(angle) * speed;
-        this.life = 1.0;
+        this.life = 0.65 + Math.random() * 0.45;
+        this.maxLife = this.life;
     }
 
     update(dt) {
         super.update(dt);
-        this.life -= dt * 2.2;
+        this.vx *= Math.pow(0.25, dt);
+        this.vy *= Math.pow(0.25, dt);
+        this.life -= dt * 1.9;
         if (this.life <= 0) this.dead = true;
     }
 
     draw(ctx) {
-        ctx.globalAlpha = Math.max(0, this.life);
+        const alpha = Math.max(0, this.life / this.maxLife);
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = alpha;
+        ctx.strokeStyle = this.color;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(this.x, this.y);
+        ctx.lineTo(this.x - this.vx * 0.035, this.y - this.vy * 0.035);
+        ctx.stroke();
+        ctx.restore();
+    }
+}
+
+class Fireball {
+    constructor(x, y, maxRadius = 32, color = '#ff6a1a') {
+        this.x = x;
+        this.y = y;
+        this.radius = 6;
+        this.maxRadius = maxRadius;
+        this.color = color;
+        this.life = 0.38;
+        this.maxLife = 0.38;
+        this.dead = false;
+    }
+
+    update(dt) {
+        this.life -= dt;
+        const t = 1 - Math.max(0, this.life / this.maxLife);
+        this.radius = 6 + (this.maxRadius - 6) * Math.pow(t, 0.55);
+        if (this.life <= 0) this.dead = true;
+    }
+
+    draw(ctx) {
+        const alpha = Math.max(0, this.life / this.maxLife);
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = alpha * 0.95;
+        const grad = ctx.createRadialGradient(this.x, this.y, 1, this.x, this.y, this.radius);
+        grad.addColorStop(0, '#ffffff');
+        grad.addColorStop(0.32, '#ffe066');
+        grad.addColorStop(0.68, this.color);
+        grad.addColorStop(1, 'rgba(180, 20, 0, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    }
+}
+
+class Debris {
+    constructor(x, y, color = '#ff9944') {
+        this.x = x;
+        this.y = y;
+        this.w = 5 + Math.random() * 6;
+        this.h = 3 + Math.random() * 4;
+        this.color = color;
+        const a = Math.random() * Math.PI * 2;
+        const spd = 90 + Math.random() * 240;
+        this.vx = Math.cos(a) * spd;
+        this.vy = Math.sin(a) * spd;
+        this.angle = Math.random() * Math.PI * 2;
+        this.spin = (Math.random() - 0.5) * 16;
+        this.life = 0.75 + Math.random() * 0.45;
+        this.maxLife = this.life;
+        this.dead = false;
+    }
+
+    update(dt) {
+        this.x += this.vx * dt;
+        this.y += this.vy * dt;
+        this.vy += 120 * dt;
+        this.angle += this.spin * dt;
+        this.life -= dt;
+        if (this.life <= 0) this.dead = true;
+    }
+
+    draw(ctx) {
+        const alpha = Math.max(0, this.life / this.maxLife);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.translate(this.x, this.y);
+        ctx.rotate(this.angle);
+        ctx.fillStyle = '#3a3a4a';
+        ctx.fillRect(-this.w / 2, -this.h / 2, this.w, this.h);
         ctx.fillStyle = this.color;
-        ctx.fillRect(this.x, this.y, this.w, this.h);
-        ctx.globalAlpha = 1.0;
+        ctx.fillRect(-this.w / 2, -this.h / 2, this.w * 0.5, this.h);
+        ctx.restore();
+    }
+}
+
+class Meteor extends Entity {
+    constructor(x, level) {
+        const size = 34 + Math.floor(Math.random() * 14);
+        super(x, -size - 20, size, size, '#a55');
+        this.level = level;
+        this.hp = 6 + level * 2.5;
+        this.maxHp = this.hp;
+        this.scoreValue = 45 * level;
+        this.warnTimer = 0.65; // Top red warning before rocketing down!
+        this.vx = (Math.random() - 0.5) * 55;
+        this.vy = 230 + Math.min(level * 14, 150);
+        this.angle = Math.random() * Math.PI * 2;
+        this.spin = (Math.random() - 0.5) * 4.5;
+        this.trailTimer = 0;
+        // Jagged rock polygon vertices
+        this.verts = [];
+        for (let i = 0; i < 8; i++) {
+            const a = (Math.PI * 2 / 8) * i;
+            const r = (size / 2) * (0.76 + Math.random() * 0.3);
+            this.verts.push({ x: Math.cos(a) * r, y: Math.sin(a) * r });
+        }
+    }
+
+    update(dt) {
+        if (this.hitFlash > 0) this.hitFlash = Math.max(0, this.hitFlash - dt);
+        if (this.warnTimer > 0) {
+            this.warnTimer -= dt;
+            return;
+        }
+        this.x += this.vx * dt;
+        this.y += this.vy * dt;
+        this.angle += this.spin * dt;
+        this.trailTimer -= dt;
+        if (this.trailTimer <= 0) {
+            this.trailTimer = 0.04;
+            engine.particles.push(new Particle(this.x + this.w / 2, this.y + 4, '#ff6a1a', 0.45));
+        }
+        if (this.y > engine.height + 60) this.dead = true;
+    }
+
+    draw(ctx) {
+        const cx = this.x + this.w / 2;
+        const cy = this.y + this.h / 2;
+
+        // Flashing top lane danger marker while warning!
+        if (this.warnTimer > 0) {
+            ctx.save();
+            const blink = Math.floor(this.warnTimer * 18) % 2 === 0;
+            ctx.strokeStyle = blink ? '#ff3300' : '#ffea00';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([8, 8]);
+            ctx.beginPath();
+            ctx.moveTo(cx, 54);
+            ctx.lineTo(cx, engine.height * 0.45);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.fillStyle = blink ? '#ff3300' : '#ffea00';
+            ctx.font = 'bold 16px Courier New, monospace';
+            ctx.textAlign = 'center';
+            ctx.fillText('☄ ⚠', cx, 74);
+            ctx.restore();
+            return;
+        }
+
+        // Fiery atmospheric entry tail
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const tailG = ctx.createLinearGradient(cx, cy, cx - this.vx * 0.25, cy - 55);
+        tailG.addColorStop(0, 'rgba(255, 130, 30, 0.85)');
+        tailG.addColorStop(1, 'rgba(255, 30, 0, 0)');
+        ctx.fillStyle = tailG;
+        ctx.beginPath();
+        ctx.moveTo(cx - this.w * 0.42, cy);
+        ctx.lineTo(cx + this.w * 0.42, cy);
+        ctx.lineTo(cx - this.vx * 0.22, cy - 58);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+
+        // Spinning glowing lava-cracked rock body
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(this.angle);
+        ctx.fillStyle = this.hitFlash > 0 ? '#fff' : '#4a2b25';
+        ctx.strokeStyle = '#ff6a1a';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        this.verts.forEach((v, idx) => idx === 0 ? ctx.moveTo(v.x, v.y) : ctx.lineTo(v.x, v.y));
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
     }
 }
 

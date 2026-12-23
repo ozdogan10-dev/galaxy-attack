@@ -341,6 +341,7 @@ class UI {
         document.getElementById('btn-quit').addEventListener('click', () => {
             engine.running = false;
             engine.paused = false;
+            audio.stopMusic();
             engine.clearEntities();
             this.hideBossBar();
             this.hideBossWarning();

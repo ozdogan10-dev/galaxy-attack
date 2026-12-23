@@ -16,7 +16,6 @@ class Engine {
             this.ctx.imageSmoothingEnabled = false;
         });
 
-        // Auto-pause when switching tabs/apps
         document.addEventListener('visibilitychange', () => {
             if (document.hidden && this.running && !this.paused) {
                 this.paused = true;
@@ -28,26 +27,36 @@ class Engine {
         this.lastTime = 0;
         this.paused = false;
         this.running = false;
+        this.clock = 0;
 
-        // Screen shake & flash
+        // Visceral combat feel: Screen shake, flash, Hit-Stop, Slow-Mo, War Backdrop
         this.shakeTime = 0;
         this.shakeIntensity = 0;
         this.flashColor = null;
         this.flashAlpha = 0;
+        this.hitStopTimer = 0;
+        this.slowMoTimer = 0;
+        this.timeScale = 1.0;
 
-        // Entities & VFX
+        // Entities & Destruction VFX
         this.player = null;
         this.enemies = [];
+        this.meteors = [];
         this.playerBullets = [];
         this.enemyBullets = [];
         this.particles = [];
+        this.fireballs = [];
+        this.debris = [];
         this.items = [];
         this.shockwaves = [];
         this.lightningArcs = [];
         this.floatingTexts = [];
         this.stars = [];
+        this.embers = [];
+        this.bgFlashes = [];
+        this.bgFlashTimer = 1.5;
 
-        // Assets (sprites_src contains the crisp transparent sprites)
+        // Assets
         this.sprites = {};
         this.imagesToLoad = [
             'boss_L5_teal.png', 'boss_L6_orange.png', 'boss_L7_purple.png', 'boss_L8_bluecrystal.png',
@@ -58,7 +67,7 @@ class Engine {
         ];
         this.loadedImages = 0;
 
-        // Input (pointer + keyboard)
+        // Input
         this.pointer = { x: this.width / 2, y: this.height / 2, down: false, isTouch: false };
         this.keys = {};
 
@@ -70,9 +79,12 @@ class Engine {
     clearEntities() {
         this.player = null;
         this.enemies = [];
+        this.meteors = [];
         this.playerBullets = [];
         this.enemyBullets = [];
         this.particles = [];
+        this.fireballs = [];
+        this.debris = [];
         this.items = [];
         this.shockwaves = [];
         this.lightningArcs = [];
@@ -80,6 +92,9 @@ class Engine {
         this.shakeTime = 0;
         this.shakeIntensity = 0;
         this.flashAlpha = 0;
+        this.hitStopTimer = 0;
+        this.slowMoTimer = 0;
+        this.timeScale = 1.0;
     }
 
     addShake(intensity, duration = 0.2) {
@@ -90,6 +105,15 @@ class Engine {
     addFlash(color, alpha = 0.35) {
         this.flashColor = color;
         this.flashAlpha = Math.max(this.flashAlpha, alpha);
+    }
+
+    addHitStop(duration = 0.04) {
+        this.hitStopTimer = Math.max(this.hitStopTimer, duration);
+    }
+
+    addSlowMo(duration = 0.45, scale = 0.35) {
+        this.slowMoTimer = Math.max(this.slowMoTimer, duration);
+        this.timeScale = Math.min(this.timeScale, scale);
     }
 
     loadAssets() {
@@ -168,7 +192,6 @@ class Engine {
             this.pointer.down = false;
         });
 
-        // Keyboard support for desktop play, pause & EMP bomb
         window.addEventListener('keydown', (e) => {
             this.keys[e.code] = true;
             if ((e.code === 'Escape' || e.code === 'KeyP') && this.running && window.ui) {
@@ -186,61 +209,206 @@ class Engine {
 
     initStars() {
         this.stars = [];
-        const colors = ['#fff', '#ccf', '#adf', '#ffd', '#e8c8ff'];
-        for (let i = 0; i < 110; i++) {
+        const colors = ['#fff', '#ccf', '#adf', '#ffd', '#ffb0a0'];
+        for (let i = 0; i < 120; i++) {
             this.stars.push({
                 x: Math.random() * this.width,
                 y: Math.random() * this.height,
                 s: Math.random() * 2.2 + 0.8,
-                vy: Math.random() * 65 + 18,
+                vy: Math.random() * 90 + 25,
                 color: colors[Math.floor(Math.random() * colors.length)]
+            });
+        }
+
+        // Drifting glowing war-zone embers
+        this.embers = [];
+        for (let i = 0; i < 24; i++) {
+            this.embers.push({
+                x: Math.random() * this.width,
+                y: Math.random() * this.height,
+                vx: (Math.random() - 0.5) * 35,
+                vy: Math.random() * 90 + 60,
+                r: Math.random() * 2 + 1,
+                alpha: Math.random() * 0.55 + 0.2
             });
         }
     }
 
-    updateStars(dt) {
-        const overdriveBoost = (this.player && this.player.overdriveTimer > 0) ? 1.8 : 1;
-        const speedMult = (this.running ? 2.2 : 1) * overdriveBoost;
+    isHighAdrenaline() {
+        if (!this.running) return false;
+        if (this.player && this.player.overdriveTimer > 0) return true;
+        if (window.game && window.game.combo >= 12) return true;
+        if (this.enemies.some(e => e instanceof Boss && e.phase >= 2)) return true;
+        return false;
+    }
+
+    updateBackdrop(dt) {
+        const hyper = this.isHighAdrenaline();
+        const speedMult = (this.running ? 2.6 : 1) * (hyper ? 2.0 : 1);
+
         for (let s of this.stars) {
             s.y += s.vy * speedMult * dt;
-            if (s.y > this.height) {
-                s.y = -4;
+            if (s.y > this.height + 16) {
+                s.y = -12;
                 s.x = Math.random() * this.width;
             }
         }
+
+        for (let em of this.embers) {
+            em.x += em.vx * dt;
+            em.y += em.vy * (hyper ? 1.8 : 1.0) * dt;
+            if (em.y > this.height + 10) {
+                em.y = -10;
+                em.x = Math.random() * this.width;
+            }
+        }
+
+        // Distant frontline war flashes in deep space
+        if (this.running) {
+            this.bgFlashTimer -= dt;
+            if (this.bgFlashTimer <= 0) {
+                this.bgFlashTimer = hyper ? (0.45 + Math.random() * 0.8) : (1.2 + Math.random() * 1.8);
+                this.bgFlashes.push({
+                    x: Math.random() * this.width,
+                    y: Math.random() * (this.height * 0.65),
+                    r: 35 + Math.random() * 65,
+                    alpha: 0.34,
+                    color: Math.random() < 0.6 ? '#ff4411' : '#8844ff'
+                });
+            }
+        }
+        for (let i = this.bgFlashes.length - 1; i >= 0; i--) {
+            this.bgFlashes[i].alpha -= dt * 0.85;
+            this.bgFlashes[i].r += dt * 45;
+            if (this.bgFlashes[i].alpha <= 0) this.bgFlashes.splice(i, 1);
+        }
     }
 
-    drawStars() {
+    drawBackdrop() {
+        const lvl = (window.game && window.game.level) ? window.game.level : 1;
+        const bossEnraged = this.enemies.some(e => e instanceof Boss && e.phase >= 2);
+        const bossWarn = window.game && window.game.bossWarningTimer > 0;
+
+        // War-torn fiery/crimson nebula shift during Boss Alert or Phase 2 Enrage!
+        const palettes = [
+            ['rgba(35, 50, 145, 0.26)', 'rgba(115, 22, 95, 0.20)'],
+            ['rgba(120, 28, 130, 0.25)', 'rgba(155, 45, 25, 0.20)'],
+            ['rgba(155, 25, 45, 0.26)', 'rgba(65, 20, 125, 0.22)'],
+            ['rgba(20, 115, 115, 0.24)', 'rgba(130, 35, 65, 0.20)'],
+            ['rgba(165, 70, 15, 0.26)', 'rgba(110, 18, 95, 0.22)']
+        ];
+        const [c1, c2] = (bossEnraged || bossWarn)
+            ? ['rgba(200, 15, 20, 0.36)', 'rgba(140, 25, 0, 0.28)']
+            : palettes[(lvl - 1) % palettes.length];
+
+        const g1 = this.ctx.createRadialGradient(
+            this.width * 0.2, this.height * 0.25, 10,
+            this.width * 0.2, this.height * 0.25, this.width * 0.7
+        );
+        g1.addColorStop(0, c1);
+        g1.addColorStop(1, 'rgba(0,0,0,0)');
+        this.ctx.fillStyle = g1;
+        this.ctx.fillRect(0, 0, this.width, this.height);
+
+        const g2 = this.ctx.createRadialGradient(
+            this.width * 0.82, this.height * 0.72, 10,
+            this.width * 0.82, this.height * 0.72, this.width * 0.65
+        );
+        g2.addColorStop(0, c2);
+        g2.addColorStop(1, 'rgba(0,0,0,0)');
+        this.ctx.fillStyle = g2;
+        this.ctx.fillRect(0, 0, this.width, this.height);
+
+        // Distant galaxy battle flashes
+        for (let f of this.bgFlashes) {
+            this.ctx.save();
+            this.ctx.globalCompositeOperation = 'lighter';
+            this.ctx.globalAlpha = Math.max(0, f.alpha);
+            const fg = this.ctx.createRadialGradient(f.x, f.y, 2, f.x, f.y, f.r);
+            fg.addColorStop(0, f.color);
+            fg.addColorStop(1, 'rgba(0,0,0,0)');
+            this.ctx.fillStyle = fg;
+            this.ctx.beginPath();
+            this.ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+            this.ctx.fill();
+            this.ctx.restore();
+        }
+
+        // Stars with warp-speed streaks during high adrenaline
+        const hyper = this.isHighAdrenaline();
         for (let s of this.stars) {
             this.ctx.fillStyle = s.color;
-            this.ctx.globalAlpha = Math.min(1, s.s / 2.8);
-            this.ctx.fillRect(s.x, s.y, s.s, s.s);
+            this.ctx.globalAlpha = Math.min(1, s.s / 2.6);
+            const streakH = hyper ? s.s * 7.5 : (this.running ? s.s * 2.5 : s.s);
+            this.ctx.fillRect(s.x, s.y, s.s, streakH);
+        }
+
+        // Glowing battle embers drifting downward
+        if (this.running) {
+            this.ctx.fillStyle = '#ff6a22';
+            for (let em of this.embers) {
+                this.ctx.globalAlpha = em.alpha;
+                this.ctx.fillRect(em.x, em.y, em.r, em.r * 1.8);
+            }
         }
         this.ctx.globalAlpha = 1.0;
     }
 
+    drawDangerVignette() {
+        if (!this.running || !this.player || this.player.dead) return;
+        const lowHp = this.player.hp <= 1 && this.player.shieldHits <= 0;
+        const bossEnraged = this.enemies.some(e => e instanceof Boss && e.phase >= 2);
+        if (!lowHp && !bossEnraged) return;
+
+        const pulse = 0.5 + Math.sin(this.clock * (lowHp ? 9 : 4.5)) * 0.5;
+        const alpha = lowHp ? (0.18 + pulse * 0.24) : (0.08 + pulse * 0.08);
+        const vg = this.ctx.createRadialGradient(
+            this.width / 2, this.height / 2, Math.min(this.width, this.height) * 0.34,
+            this.width / 2, this.height / 2, Math.max(this.width, this.height) * 0.72
+        );
+        vg.addColorStop(0, 'rgba(0,0,0,0)');
+        vg.addColorStop(1, `rgba(220, 0, 15, ${alpha.toFixed(3)})`);
+        this.ctx.fillStyle = vg;
+        this.ctx.fillRect(0, 0, this.width, this.height);
+    }
+
     loop(timestamp) {
-        let dt = (timestamp - this.lastTime) / 1000;
+        let rawDt = (timestamp - this.lastTime) / 1000;
         this.lastTime = timestamp;
 
-        if (dt < 0) dt = 0;
-        if (dt > 0.05) dt = 0.05;
+        if (rawDt < 0) rawDt = 0;
+        if (rawDt > 0.05) rawDt = 0.05;
 
-        this.update(dt);
+        this.update(rawDt);
         this.draw();
 
         requestAnimationFrame((t) => this.loop(t));
     }
 
-    update(dt) {
-        this.updateStars(dt);
+    update(rawDt) {
+        this.clock += rawDt;
+
+        // Visceral micro Hit-Stop freeze on huge kills/EMP
+        if (this.hitStopTimer > 0) {
+            this.hitStopTimer = Math.max(0, this.hitStopTimer - rawDt);
+            return;
+        }
+
+        // Dramatic Slow-Motion recovery (Boss supernova / Chrono rescue)
+        if (this.slowMoTimer > 0) {
+            this.slowMoTimer = Math.max(0, this.slowMoTimer - rawDt);
+            if (this.slowMoTimer <= 0) this.timeScale = 1.0;
+        }
+
+        const dt = rawDt * this.timeScale;
+        this.updateBackdrop(dt);
 
         if (this.shakeTime > 0) {
-            this.shakeTime = Math.max(0, this.shakeTime - dt);
+            this.shakeTime = Math.max(0, this.shakeTime - rawDt);
             if (this.shakeTime === 0) this.shakeIntensity = 0;
         }
         if (this.flashAlpha > 0) {
-            this.flashAlpha = Math.max(0, this.flashAlpha - dt * 1.4);
+            this.flashAlpha = Math.max(0, this.flashAlpha - rawDt * 1.6);
         }
 
         if (!this.running || this.paused) return;
@@ -250,41 +418,9 @@ class Engine {
         }
     }
 
-    drawNebula() {
-        const lvl = (window.game && window.game.level) ? window.game.level : 1;
-        const palettes = [
-            ['rgba(25, 50, 140, 0.22)', 'rgba(80, 20, 130, 0.16)'],
-            ['rgba(95, 25, 135, 0.22)', 'rgba(20, 110, 140, 0.16)'],
-            ['rgba(130, 30, 55, 0.20)', 'rgba(55, 20, 120, 0.18)'],
-            ['rgba(15, 115, 95, 0.20)', 'rgba(30, 50, 145, 0.18)'],
-            ['rgba(140, 85, 15, 0.20)', 'rgba(95, 20, 120, 0.18)']
-        ];
-        const [c1, c2] = palettes[(lvl - 1) % palettes.length];
-
-        const g1 = this.ctx.createRadialGradient(
-            this.width * 0.2, this.height * 0.25, 10,
-            this.width * 0.2, this.height * 0.25, this.width * 0.65
-        );
-        g1.addColorStop(0, c1);
-        g1.addColorStop(1, 'rgba(0,0,0,0)');
-        this.ctx.fillStyle = g1;
-        this.ctx.fillRect(0, 0, this.width, this.height);
-
-        const g2 = this.ctx.createRadialGradient(
-            this.width * 0.82, this.height * 0.72, 10,
-            this.width * 0.82, this.height * 0.72, this.width * 0.6
-        );
-        g2.addColorStop(0, c2);
-        g2.addColorStop(1, 'rgba(0,0,0,0)');
-        this.ctx.fillStyle = g2;
-        this.ctx.fillRect(0, 0, this.width, this.height);
-    }
-
     draw() {
-        // Deep space background with level-themed nebula glow
-        this.ctx.fillStyle = '#030414';
+        this.ctx.fillStyle = '#030310';
         this.ctx.fillRect(0, 0, this.width, this.height);
-        this.drawNebula();
 
         this.ctx.save();
         if (this.shakeTime > 0 && this.shakeIntensity > 0) {
@@ -293,13 +429,13 @@ class Engine {
             this.ctx.translate(dx, dy);
         }
 
-        this.drawStars();
+        this.drawBackdrop();
 
         for (let sw of this.shockwaves) sw.draw(this.ctx);
         for (let i of this.items) i.draw(this.ctx);
+        for (let m of this.meteors) m.draw(this.ctx);
         for (let e of this.enemies) e.draw(this.ctx);
 
-        // Player beam & ship
         if (this.player) {
             this.player.drawBeam(this.ctx);
             this.player.draw(this.ctx);
@@ -308,12 +444,17 @@ class Engine {
         for (let b of this.playerBullets) b.draw(this.ctx);
         for (let b of this.enemyBullets) b.draw(this.ctx);
         for (let arc of this.lightningArcs) arc.draw(this.ctx);
+        for (let d of this.debris) d.draw(this.ctx);
+        for (let fb of this.fireballs) fb.draw(this.ctx);
         for (let p of this.particles) p.draw(this.ctx);
         for (let ft of this.floatingTexts) ft.draw(this.ctx);
 
         this.ctx.restore();
 
-        // Screen flash overlay (EMP / Damage / Evolution)
+        // Low-HP / Enrage crimson edge vignette
+        this.drawDangerVignette();
+
+        // Impact / EMP / Supernova flash overlay
         if (this.flashAlpha > 0 && this.flashColor) {
             this.ctx.save();
             this.ctx.globalAlpha = this.flashAlpha;
