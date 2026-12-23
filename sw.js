@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pixel-galaxy-defender-v6';
+const CACHE_NAME = 'pixel-galaxy-defender-v6.1';
 
 const PRECACHE_ASSETS = [
     './',

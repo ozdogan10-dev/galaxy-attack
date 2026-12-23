@@ -1,4 +1,6 @@
 // Ship, Drone, Module, and Campaign definitions (100% earnable via Core Fragments - zero IAP)
+const APP_VERSION = 'v6.1';
+const APP_BUILD_NAME = 'GALAKTİK KIYAMET';
 
 const SHIP_CATALOG = [
     {

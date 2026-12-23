@@ -225,6 +225,28 @@ class UI {
             });
         }
 
+        // One-tap PWA update / force refresh (keeps localStorage save 100% intact!)
+        const doForceRefresh = async () => {
+            this.setBackupFeedback('Güncelleme kontrol ediliyor...', false);
+            try {
+                if ('caches' in window) {
+                    const keys = await caches.keys();
+                    await Promise.all(keys.map(k => caches.delete(k)));
+                }
+                if ('serviceWorker' in navigator) {
+                    const regs = await navigator.serviceWorker.getRegistrations();
+                    await Promise.all(regs.map(r => r.update().catch(() => {})));
+                }
+            } catch (e) { /* fallback to reload */ }
+            window.location.reload();
+        };
+
+        const forceUpdateBtn = document.getElementById('btn-force-update');
+        if (forceUpdateBtn) forceUpdateBtn.addEventListener('click', doForceRefresh);
+
+        const toastBtn = document.getElementById('btn-update-toast');
+        if (toastBtn) toastBtn.addEventListener('click', doForceRefresh);
+
         // Main Menu
         document.getElementById('btn-campaign').addEventListener('click', () => {
             audio.playTone(640, 'sine', 0.1);
@@ -593,6 +615,11 @@ class UI {
         if (el) el.textContent = text;
     }
 
+    showUpdateAvailable() {
+        const toast = document.getElementById('btn-update-toast');
+        if (toast) toast.classList.remove('hidden');
+    }
+
     setBackupFeedback(msg, isError = false) {
         const el = document.getElementById('backup-feedback');
         if (!el) return;
@@ -608,8 +635,11 @@ class UI {
             exportEl.value = window.game.exportSaveCode();
         }
         this.setBackupFeedback('', false);
+        const verLabel = (typeof APP_VERSION !== 'undefined') ? `${APP_VERSION} • ${APP_BUILD_NAME}` : 'v6.1';
         if (window.swReady) {
-            this.updateOfflineStatus('Çevrimdışı Önbellek: HAZIR ✓ (Uçak modunda oynanır)');
+            this.updateOfflineStatus(`Sürüm: ${verLabel} • Çevrimdışı HAZIR ✓`);
+        } else {
+            this.updateOfflineStatus(`Sürüm: ${verLabel}`);
         }
     }
 

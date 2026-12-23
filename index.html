@@ -48,11 +48,16 @@
                     <span>Arena: <strong id="stat-high-arena">0</strong></span>
                 </div>
                 <div class="stats-divider"></div>
-                <p>
-                    Gemi: <span id="stat-active-ship">VIPER</span> &nbsp;|&nbsp;
-                    Savaş Gücü: <span id="stat-combat-power">55</span> &nbsp;|&nbsp;
-                    ÇP: <span id="stat-core-fragments">0</span>
-                </p>
+                <div class="stats-row stats-bottom">
+                    <span>Gemi: <strong id="stat-active-ship">VIPER</strong></span>
+                    <span>Güç: <strong id="stat-combat-power">68</strong></span>
+                    <span>ÇP: <strong id="stat-core-fragments">0</strong></span>
+                </div>
+            </div>
+
+            <div class="version-bar">
+                <span id="app-version-tag" class="version-tag">v6.1 • GALAKTİK KIYAMET</span>
+                <button id="btn-update-toast" class="update-toast hidden">✨ YENİ SÜRÜM HAZIR — YENİLE</button>
             </div>
         </div>
 
@@ -196,7 +201,9 @@
         <!-- Backup & Mobile PWA Settings -->
         <div id="backup-menu" class="screen hidden overlay">
             <h2 class="backup-title">KAYIT &amp; TELEFON</h2>
-            <p id="offline-status" class="offline-status">Çevrimdışı destek: HTTPS/Sunucu ile aktif</p>
+            <p id="offline-status" class="offline-status">Sürüm: v6.1 • Çevrimdışı destek aktif</p>
+
+            <button id="btn-force-update" class="retro-btn small update-check-btn">🔄 GÜNCELLEMEYİ KONTROL ET / YENİLE</button>
 
             <div class="backup-box">
                 <label class="backup-label" for="save-code-export">Kayıt Kodun (Yedekle / Başka Cihaza Taşı):</label>
